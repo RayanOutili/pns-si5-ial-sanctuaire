@@ -1,0 +1,36 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Éditeurs / IDE
+.vscode/
+.idea/
+*.iml
+
+# Node / Node-RED
+node_modules/
+npm-debug.log*
+.node-red/
+
+# Java / Maven
+target/
+*.class
+*.jar
+!*.mvn/**
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Docker
+*.env
+.env
+.env.*
+
+# Divers
+*.log
+dist/
+build/
