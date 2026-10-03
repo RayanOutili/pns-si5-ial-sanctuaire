@@ -22,23 +22,28 @@ selon qui se connecte, plutôt que d'afficher la même chose à tout le monde.
 
 ## Les données
 
-Les données arrivent de deux façons différentes :
+Deux familles de données arrivent dans le système : celles que les capteurs envoient seuls,
+et celles que l'équipe saisit. S'y ajoutent celles que le système calcule lui-même.
 
-- les capteurs envoient des mesures automatiquement, certains en continu à intervalle régulier,
-  d'autres seulement quand quelque chose se passe (une porte qui s'ouvre, par exemple) ;
-- les formulaires remplis par les soigneurs et le vétérinaire, eux, ne se déclenchent pas tout
-  seuls : on va les chercher quand quelqu'un les remplit.
+| Donnée | D'où elle vient | Comment elle arrive | Fréquence prévue |
+|---|---|---|---|
+| Température et humidité de l'enclos | capteur d'enclos | MQTT | toutes les 5 min |
+| Température de l'eau du bassin | sonde de bassin | MQTT | toutes les 5 min |
+| Poids | balance ou mangeoire connectée | MQTT | à chaque pesée |
+| Température corporelle | capteur individuel | MQTT | toutes les 15 min |
+| Position GPS | balise de l'animal | on interroge l'API du fabricant | toutes les 15 min |
+| Présence dans un enclos collectif | compteur de passage | MQTT | à chaque passage |
+| Porte ou clôture | capteur de porte | MQTT | à chaque ouverture ou fermeture |
+| État des capteurs | broker MQTT | message envoyé quand un capteur se déconnecte | quand un capteur tombe |
+| Observations, repas | soigneur | formulaire | au fil de la journée |
+| Consultations, traitements | vétérinaire | formulaire | à la demande |
+| Seuils d'alerte | vétérinaire | formulaire | rarement |
+| Animaux, enclos, capteurs installés, affectations | direction | formulaire | rarement |
+| Comptes et rôles | direction | formulaire | rarement |
+| Alertes | calculées par le système | | dès qu'une règle est dépassée |
+| Indicateurs et tendances | calculés par le système | | à l'ouverture du tableau de bord |
 
-Capteurs envisagés pour l'instant :
-
-- température et humidité de l'enclos (temp du bassin également)
-- poids (balance ou mangeoire connectée)
-- température corporelle
-- comptage de présence dans un enclos collectif
-- capteur de porte / clôture
-
-Chaque animal a sa propre fiche (poids, température, alimentation) dès son arrivée. 
-Pour les enclos : température, humidité, nombre d'individus présents
+Les fréquences sont des hypothèses de départ, à ajuster avec les vrais capteurs.
 
 ## Fonctionnalités du système
 
