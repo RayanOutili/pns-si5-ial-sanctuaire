@@ -164,6 +164,16 @@ stateDiagram-v2
 
 ## Architecture
 
+Les capteurs publient leurs mesures en MQTT sur un broker EMQX, auquel le backend s'abonne.
+La balise GPS est l'exception : on interroge l'API de son fabricant toutes les 15 minutes.
+
+```mermaid
+flowchart LR
+  capteurs["Capteurs"] -->|"MQTT"| emqx["EMQX"]
+  emqx -->|"capteurs/#"| backend["Backend NestJS"]
+  backend -->|"toutes les 15 min"| gps["API GPS du fabricant"]
+  backend --> pg[("PostgreSQL + TimescaleDB")]
+```
 
 ## Analyse des risques
 
