@@ -180,6 +180,60 @@ flowchart LR
   backend --> pg[("PostgreSQL + TimescaleDB")]
 ```
 
+### À l'intérieur du backend
+
+Le backend est un monolithe modulaire : un module NestJS par bounded context. Les données n'y
+sont pas toutes traitées de la même façon :
+
+- les mesures passent par un pipeline : traduire le message du capteur, vérifier que la valeur
+  est plausible, retrouver le sujet concerné, enregistrer ;
+- la surveillance est en architecture hexagonale, pour que les règles d'alerte se testent sans
+  base ni broker ;
+- les tableaux de bord ne font que lire et assembler ce que les autres modules savent.
+
+```mermaid
+flowchart LR
+  emqx(["EMQX"])
+  gps(["API GPS"])
+  traefik(["Traefik"])
+  pg[("PostgreSQL")]
+  subgraph backend["Backend NestJS"]
+    ingestion["Ingestion"]
+    api["Contrôleurs REST et WebSocket"]
+    surveillance["Surveillance"]
+    registre["Registre"]
+    soins["Soins"]
+    medical["Dossier médical"]
+    tdb["Tableaux de bord"]
+    auth["Auth"]
+    notif["Notifications"]
+  end
+  emqx --> ingestion
+  gps --> ingestion
+  traefik --> api
+  ingestion -->|"quel sujet ?"| registre
+  ingestion -.->|"MesureEnregistrée"| surveillance
+  surveillance -.->|"AlerteDéclenchée"| notif
+  soins -.->|"ObservationSignalée"| medical
+  api --> auth & soins & medical & surveillance & tdb
+  tdb --> registre & surveillance
+  notif -->|"push"| api
+  backend --> pg
+```
+
+Flèches pleines : un module en appelle un autre. Pointillés : un événement du domaine.
+
+Les modules se parlent de deux façons. Pour poser une question, un module appelle le service
+que l'autre expose. Pour annoncer un fait, il émet un événement du domaine, sans savoir qui
+l'écoute. Un module ne lit jamais les tables d'un autre : c'est ce qui garde les bounded
+contexts séparés, et ce qui permettrait d'en sortir un en service à part plus tard.
+
+Une évolution qu'on envisage justement : sortir l'ingestion dans un microservice de
+télémétrie. Il continuerait d'enregistrer les mesures pendant un redémarrage du backend, et
+on pourrait le dimensionner à part si le nombre de capteurs augmente. En contrepartie, il
+faudrait un service de plus et faire passer par le broker la communication entre les deux.
+On n'a pas encore tranché : pour l'instant le volume reste faible, et le module suffit.
+
 ## Analyse des risques
 
 
