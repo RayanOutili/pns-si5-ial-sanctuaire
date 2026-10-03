@@ -166,11 +166,16 @@ stateDiagram-v2
 
 Les capteurs publient leurs mesures en MQTT sur un broker EMQX, auquel le backend s'abonne.
 La balise GPS est l'exception : on interroge l'API de son fabricant toutes les 15 minutes.
+Côté web, tout passe par Traefik, qui envoie `/` vers le front Angular et `/api` et `/ws`
+vers le backend. Au total, cinq conteneurs, dont deux qu'on code nous-mêmes.
 
 ```mermaid
 flowchart LR
+  nav["Navigateur"] -->|"HTTPS, WebSocket"| traefik["Traefik"]
   capteurs["Capteurs"] -->|"MQTT"| emqx["EMQX"]
-  emqx -->|"capteurs/#"| backend["Backend NestJS"]
+  traefik -->|"/"| front["Front Angular"]
+  traefik -->|"/api, /ws"| backend["Backend NestJS"]
+  emqx -->|"capteurs/#"| backend
   backend -->|"toutes les 15 min"| gps["API GPS du fabricant"]
   backend --> pg[("PostgreSQL + TimescaleDB")]
 ```
