@@ -23,25 +23,26 @@ selon qui se connecte, plutôt que d'afficher la même chose à tout le monde.
 ## Les données
 
 Deux familles de données arrivent dans le système : celles que les capteurs envoient seuls,
-et celles que l'équipe saisit. S'y ajoutent celles que le système calcule lui-même.
+et celles que l'équipe saisit. S'y ajoutent celles que le système calcule lui-même. La dernière
+colonne indique le bounded context qui en est responsable (voir plus bas).
 
-| Donnée | D'où elle vient | Comment elle arrive | Fréquence prévue |
-|---|---|---|---|
-| Température et humidité de l'enclos | capteur d'enclos | MQTT | toutes les 5 min |
-| Température de l'eau du bassin | sonde de bassin | MQTT | toutes les 5 min |
-| Poids | balance ou mangeoire connectée | MQTT | à chaque pesée |
-| Température corporelle | capteur individuel | MQTT | toutes les 15 min |
-| Position GPS | balise de l'animal | on interroge l'API du fabricant | toutes les 15 min |
-| Présence dans un enclos collectif | compteur de passage | MQTT | à chaque passage |
-| Porte ou clôture | capteur de porte | MQTT | à chaque ouverture ou fermeture |
-| État des capteurs | broker MQTT | message envoyé quand un capteur se déconnecte | quand un capteur tombe |
-| Observations, repas | soigneur | formulaire | au fil de la journée |
-| Consultations, traitements | vétérinaire | formulaire | à la demande |
-| Seuils d'alerte | vétérinaire | formulaire | rarement |
-| Animaux, enclos, capteurs installés, affectations | direction | formulaire | rarement |
-| Comptes et rôles | direction | formulaire | rarement |
-| Alertes | calculées par le système | | dès qu'une règle est dépassée |
-| Indicateurs et tendances | calculés par le système | | à l'ouverture du tableau de bord |
+| Donnée | D'où elle vient | Comment elle arrive | Fréquence prévue | Contexte |
+|---|---|---|---|---|
+| Température et humidité de l'enclos | capteur d'enclos | MQTT | toutes les 5 min | Ingestion |
+| Température de l'eau du bassin | sonde de bassin | MQTT | toutes les 5 min | Ingestion |
+| Poids | balance ou mangeoire connectée | MQTT | à chaque pesée | Ingestion |
+| Température corporelle | capteur individuel | MQTT | toutes les 15 min | Ingestion |
+| Position GPS | balise de l'animal | on interroge l'API du fabricant | toutes les 15 min | Ingestion |
+| Présence dans un enclos collectif | compteur de passage | MQTT | à chaque passage | Ingestion |
+| Porte ou clôture | capteur de porte | MQTT | à chaque ouverture ou fermeture | Ingestion |
+| État des capteurs | broker MQTT | message envoyé quand un capteur se déconnecte | quand un capteur tombe | Ingestion |
+| Observations, repas | soigneur | formulaire | au fil de la journée | Soins quotidiens |
+| Consultations, traitements | vétérinaire | formulaire | à la demande | Dossier médical |
+| Seuils d'alerte | vétérinaire | formulaire | rarement | Surveillance |
+| Animaux, enclos, capteurs installés, affectations | direction | formulaire | rarement | Registre |
+| Comptes et rôles | direction | formulaire | rarement | Authentification |
+| Alertes | calculées par le système | | dès qu'une règle est dépassée | Surveillance |
+| Indicateurs et tendances | calculés par le système | | à l'ouverture du tableau de bord | Tableaux de bord |
 
 Les fréquences sont des hypothèses de départ, à ajuster avec les vrais capteurs.
 
@@ -74,6 +75,67 @@ de variables, d'événements).
 | Profil de surveillance | l'ensemble des règles qui s'appliquent à un sujet |
 | Alerte | le constat qu'une règle n'est pas respectée |
 | Prise en charge | le moment où quelqu'un de l'équipe s'occupe d'une alerte |
+
+### Sous-domaines et bounded contexts
+
+Chaque sous-domaine a son bounded context : une frontière à l'intérieur de laquelle le modèle
+et le vocabulaire restent cohérents. Dans notre backend, un bounded context correspond à un
+module, pas à un microservice.
+
+| Bounded context | Ce dont il s'occupe | Type de sous-domaine |
+|---|---|---|
+| Surveillance | appliquer les règles aux mesures, déclencher et suivre les alertes | cœur |
+| Ingestion | recevoir les mesures des capteurs et du GPS, les valider, les rattacher à un sujet | support |
+| Registre | les animaux, les enclos, les capteurs installés, les affectations des soigneurs | support |
+| Soins quotidiens | les observations et les repas notés par les soigneurs | support |
+| Dossier médical | les consultations et traitements du vétérinaire | support |
+| Tableaux de bord | assembler les données pour les trois vues | support |
+| Authentification | les comptes et les rôles | générique |
+| Notifications | prévenir la bonne personne en direct | générique |
+
+Le cœur, c'est la surveillance : repérer qu'un animal ou un enclos va mal et prévenir la bonne
+personne. C'est là qu'on met le plus d'effort. Les contextes de support sont nécessaires mais
+ne font pas la différence, et les contextes génériques sont des problèmes déjà résolus
+ailleurs, pour lesquels on reprend des briques standard.
+
+Un même mot ne veut pas dire la même chose d'un contexte à l'autre. Pour le Registre, un animal
+est une fiche : nom, espèce, enclos. Pour la Surveillance, c'est un sujet avec des règles
+d'alerte. Pour le Dossier médical, c'est un patient avec ses consultations. Chaque contexte
+garde son propre modèle, et ils ne partagent que l'identifiant de l'animal.
+
+### Context map
+
+Les flèches vont du contexte qui fournit l'information (upstream) vers celui qui l'utilise
+(downstream).
+
+```mermaid
+flowchart LR
+  capteurs(["Capteurs, format du fabricant"])
+  gpsApi(["API GPS du fabricant"])
+  ingestion["Ingestion"]
+  registre["Registre"]
+  surveillance["Surveillance"]
+  soins["Soins quotidiens"]
+  medical["Dossier médical"]
+  tdb["Tableaux de bord"]
+  notif["Notifications"]
+  auth["Authentification"]
+
+  capteurs -->|"couche anticorruption"| ingestion
+  gpsApi -->|"couche anticorruption"| ingestion
+  registre -->|"quel capteur pour quel sujet"| ingestion
+  ingestion -->|"MesureEnregistrée"| surveillance
+  registre -->|"AnimalTransféré"| surveillance
+  surveillance -->|"AlerteDéclenchée"| notif
+  soins -->|"ObservationSignalée"| medical
+  registre --> tdb
+  surveillance --> tdb
+  auth -.->|"rôle de l'utilisateur"| tdb
+```
+
+Les capteurs et l'API GPS imposent leur propre format. Ingestion sert de couche
+anticorruption : ces formats ne sortent jamais d'Ingestion, et le reste du système ne connaît
+que des Mesure. Changer de modèle de capteur ne touche donc qu'un seul contexte.
 
 ## Architecture
 
