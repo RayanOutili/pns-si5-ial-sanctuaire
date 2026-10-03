@@ -248,6 +248,49 @@ plusieurs modules : le front reste simple et les droits sont vérifiés une seul
 
 Les alertes arrivent en direct par WebSocket, sans recharger la page.
 
+### Deux flux en détail
+
+Une porte reste ouverte :
+
+```mermaid
+sequenceDiagram
+  participant Capteur as Capteur de porte
+  participant EMQX
+  participant Ingestion
+  participant Surveillance
+  participant Notifications
+  participant Front as Front soigneur
+  Capteur->>EMQX: publie "porte ouverte"
+  EMQX->>Ingestion: message
+  Ingestion->>Ingestion: valide, retrouve l'enclos, enregistre
+  Ingestion-)Surveillance: MesureEnregistrée
+  Surveillance->>Surveillance: ouverte depuis plus de 15 min ?
+  Surveillance-)Notifications: AlerteDéclenchée
+  Notifications->>Front: alerte en direct
+```
+
+Une soigneuse se connecte et note une observation (les appels passent par Traefik, omis ici) :
+
+```mermaid
+sequenceDiagram
+  participant S as Soigneuse
+  participant Front as Front Angular
+  participant Back as Backend
+  participant DB as PostgreSQL
+  S->>Front: identifiants
+  Front->>Back: POST /api/auth/login
+  Back->>DB: vérifie le compte
+  Back-->>Front: jeton avec le rôle soigneur
+  Front->>Back: GET /api/tableaux/soigneur
+  Back->>DB: enclos affectés, dernières mesures, alertes
+  Back-->>Front: tout l'écran en une réponse
+  S->>Front: note une observation
+  Front->>Back: POST /api/soins/observations
+  Back->>DB: enregistre
+  Back-->>Front: 201
+  Back-)Back: ObservationSignalée vers le dossier médical
+```
+
 ## Analyse des risques
 
 
