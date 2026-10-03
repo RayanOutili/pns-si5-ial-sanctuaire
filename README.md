@@ -55,6 +55,26 @@ Pour la direction : voir tous les enclos d'un coup d'œil, suivre les tendances 
 
 Un point important à respecter : pouvoir ajouter un nouvel enclos ou un nouvel animal sans avoir à retoucher le code des tableaux de bord existants.
 
+## Les domaines
+
+Avant de parler technique, on a découpé le problème métier en suivant le Domain-Driven Design.
+
+### Langage commun
+
+Ces mots ont le même sens dans nos discussions, dans ce README et dans le code (noms de classes,
+de variables, d'événements).
+
+| Terme | Sens |
+|---|---|
+| Sujet | ce à quoi une mesure se rapporte : un animal ou un enclos |
+| Mesure | une valeur datée, avec son unité, pour un sujet |
+| Plage normale | le minimum et le maximum acceptables pour une mesure |
+| Règle de tendance | une variation maximale sur une période, par exemple -5 % de poids en 14 jours |
+| Zone de l'enclos | le périmètre GPS dans lequel un animal doit rester |
+| Profil de surveillance | l'ensemble des règles qui s'appliquent à un sujet |
+| Alerte | le constat qu'une règle n'est pas respectée |
+| Prise en charge | le moment où quelqu'un de l'équipe s'occupe d'une alerte |
+
 ## Architecture
 
 
