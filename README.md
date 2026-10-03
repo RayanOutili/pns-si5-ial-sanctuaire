@@ -234,6 +234,20 @@ on pourrait le dimensionner à part si le nombre de capteurs augmente. En contre
 faudrait un service de plus et faire passer par le broker la communication entre les deux.
 On n'a pas encore tranché : pour l'instant le volume reste faible, et le module suffit.
 
+### Le front
+
+Une seule application Angular. Après la connexion, le rôle contenu dans le jeton décide de la
+vue affichée. Chaque écran fait un seul appel au backend, qui assemble les données de
+plusieurs modules : le front reste simple et les droits sont vérifiés une seule fois.
+
+| Vue | Ce qu'on y voit | Appel principal |
+|---|---|---|
+| Soigneur | ses enclos du jour, les dernières mesures, les alertes en cours, un formulaire d'observation | `GET /api/tableaux/soigneur` |
+| Vétérinaire | la fiche d'un animal, l'historique de ses mesures, ses alertes, le réglage des seuils | `GET /api/tableaux/veterinaire/animaux/:id` |
+| Direction | les indicateurs du refuge, les incidents par semaine, l'occupation sur 12 mois | `GET /api/tableaux/direction` |
+
+Les alertes arrivent en direct par WebSocket, sans recharger la page.
+
 ## Analyse des risques
 
 
