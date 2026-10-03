@@ -137,6 +137,31 @@ Les capteurs et l'API GPS imposent leur propre format. Ingestion sert de couche
 anticorruption : ces formats ne sortent jamais d'Ingestion, et le reste du système ne connaît
 que des Mesure. Changer de modèle de capteur ne touche donc qu'un seul contexte.
 
+### Modèle à l'intérieur des contextes
+
+| Notion | Chez nous |
+|---|---|
+| Entité | Animal, Enclos, Capteur : identifiés par un identifiant qui ne change pas |
+| Value object | Mesure (valeur, unité, date), PlageNormale (min, max), ZoneGPS : définis par leur valeur, jamais modifiés |
+| Agrégat | ProfilDeSurveillance regroupe les règles d'un sujet (plages normales, tendances, zone) et on ne modifie une règle qu'en passant par lui ; Alerte gère son propre cycle de vie |
+| Repository | un par agrégat, par exemple AlerteRepository : le domaine ne voit que l'interface, TypeORM est derrière |
+| Événement du domaine | MesureEnregistrée, AlerteDéclenchée, ObservationSignalée, AnimalTransféré |
+| Service du domaine | l'Évaluateur, qui applique les règles d'un profil à une mesure, une logique qui n'appartient à aucune entité en particulier |
+
+Le cycle de vie d'une alerte :
+
+```mermaid
+stateDiagram-v2
+  state "Ouverte" as Ouverte
+  state "Prise en charge" as PriseEnCharge
+  state "Résolue" as Resolue
+  [*] --> Ouverte : une règle est dépassée
+  Ouverte --> PriseEnCharge : quelqu'un s'en occupe
+  PriseEnCharge --> Resolue : le problème est réglé
+  Ouverte --> Resolue : retour à la normale
+  Resolue --> [*]
+```
+
 ## Architecture
 
 
