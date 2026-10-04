@@ -1,3 +1,5 @@
+import { join } from 'path';
+
 // Toute la configuration vient des variables d'environnement, avec des valeurs
 // par défaut adaptées au développement local.
 export default () => ({
@@ -12,4 +14,6 @@ export default () => ({
     user: process.env.MEASUREMENTS_DB_USER ?? 'telemetry',
     password: process.env.MEASUREMENTS_DB_PASSWORD ?? 'telemetry',
   },
+  // Schémas des messages échangés avec le backend, à la racine du répo en local
+  contractsDir: process.env.CONTRACTS_DIR ?? join(__dirname, '../../../contrats'),
 });

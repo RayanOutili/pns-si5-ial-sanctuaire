@@ -1,8 +1,9 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { MqttService } from '../mqtt/mqtt.service';
+import { SensorDirectory } from '../registry/sensor-directory.service';
 import { MeasurementStore } from '../storage/measurement-store.service';
 import { checkConsistency } from './consistency/consistency-checker';
-import { Measurement } from './measurement';
+import { AttributedMeasurement, Measurement } from './measurement';
 import { RejectedMessageError } from './rejected-message.error';
 import { translate } from './translators';
 
@@ -17,6 +18,7 @@ export class IngestionService implements OnModuleInit {
   constructor(
     private readonly mqtt: MqttService,
     private readonly store: MeasurementStore,
+    private readonly directory: SensorDirectory,
   ) {}
 
   onModuleInit() {
@@ -27,19 +29,20 @@ export class IngestionService implements OnModuleInit {
     });
   }
 
-  // Message brut : traduction, vérification, enregistrement.
+  // Message brut : traduction, vérification, rattachement au sujet, enregistrement.
   // Renvoie la mesure enregistrée, ou undefined si le message est rejeté.
-  async handle(topic: string, payload: Buffer): Promise<Measurement | undefined> {
-    let measurement: Measurement;
+  async handle(topic: string, payload: Buffer): Promise<AttributedMeasurement | undefined> {
+    let measurement: AttributedMeasurement;
     try {
       const [, sensorType, deviceId] = topic.split('/');
-      measurement = translate(sensorType, this.parse(payload));
-      if (measurement.deviceId !== deviceId) {
+      const translated = translate(sensorType, this.parse(payload));
+      if (translated.deviceId !== deviceId) {
         throw new RejectedMessageError(
-          `le message vient de ${measurement.deviceId} mais arrive sur le topic de ${deviceId}`,
+          `le message vient de ${translated.deviceId} mais arrive sur le topic de ${deviceId}`,
         );
       }
-      checkConsistency(measurement);
+      checkConsistency(translated);
+      measurement = this.attribute(translated);
     } catch (error) {
       if (!(error instanceof RejectedMessageError)) throw error;
       this.logger.warn(`Message rejeté sur ${topic} : ${error.message}`);
@@ -48,9 +51,23 @@ export class IngestionService implements OnModuleInit {
 
     await this.store.save(measurement);
     this.logger.log(
-      `Mesure enregistrée pour ${measurement.deviceId} : ${measurement.value} ${measurement.unit}`,
+      `Mesure enregistrée pour ${measurement.subject.type} ${measurement.subject.id} : ${measurement.value} ${measurement.unit}`,
     );
     return measurement;
+  }
+
+  // Retrouve l'animal ou l'enclos du capteur grâce aux associations du Registre
+  private attribute(measurement: Measurement): AttributedMeasurement {
+    const association = this.directory.find(measurement.deviceId);
+    if (!association) {
+      throw new RejectedMessageError(`capteur ${measurement.deviceId} inconnu du registre`);
+    }
+    if (association.quantity !== measurement.quantity) {
+      throw new RejectedMessageError(
+        `le capteur ${measurement.deviceId} est déclaré pour ${association.quantity}, pas pour ${measurement.quantity}`,
+      );
+    }
+    return { ...measurement, subject: association.subject };
   }
 
   private parse(payload: Buffer): unknown {

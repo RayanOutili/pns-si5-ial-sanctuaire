@@ -56,7 +56,9 @@ services:
 
   # Ms télémétrie (NestJS)
   telemetry:
-    build: ./telemetrie
+    build:
+      context: .
+      dockerfile: telemetrie/Dockerfile
     container_name: sanctuaire-telemetry
     environment:
       PORT: 3000
