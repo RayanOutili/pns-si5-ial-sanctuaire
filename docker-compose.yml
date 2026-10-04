@@ -27,6 +27,7 @@ services:
       - "5433:5432"
     volumes:
       - measurements-data:/var/lib/postgresql/data
+      - ./telemetrie/db/init.sql:/docker-entrypoint-initdb.d/01-measurements.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
@@ -60,8 +61,15 @@ services:
     environment:
       PORT: 3000
       MQTT_URL: mqtt://emqx:1883
+      MEASUREMENTS_DB_HOST: measurements-db
+      MEASUREMENTS_DB_PORT: 5432
+      MEASUREMENTS_DB_NAME: ${MEASUREMENTS_DB_NAME:-measurements}
+      MEASUREMENTS_DB_USER: ${MEASUREMENTS_DB_USER:-telemetry}
+      MEASUREMENTS_DB_PASSWORD: ${MEASUREMENTS_DB_PASSWORD:-telemetry}
     depends_on:
       emqx:
+        condition: service_healthy
+      measurements-db:
         condition: service_healthy
     ports:
       - "3000:3000"

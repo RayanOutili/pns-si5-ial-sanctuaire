@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { MqttService } from '../mqtt/mqtt.service';
+import { MeasurementStore } from '../storage/measurement-store.service';
 import { checkConsistency } from './consistency/consistency-checker';
 import { Measurement } from './measurement';
 import { RejectedMessageError } from './rejected-message.error';
@@ -13,30 +14,43 @@ export const SENSOR_TOPICS = '$share/telemetry/capteurs/#';
 export class IngestionService implements OnModuleInit {
   private readonly logger = new Logger(IngestionService.name);
 
-  constructor(private readonly mqtt: MqttService) {}
+  constructor(
+    private readonly mqtt: MqttService,
+    private readonly store: MeasurementStore,
+  ) {}
 
   onModuleInit() {
-    this.mqtt.subscribe(SENSOR_TOPICS, (topic, payload) => this.handle(topic, payload));
+    this.mqtt.subscribe(SENSOR_TOPICS, (topic, payload) => {
+      this.handle(topic, payload).catch((error: Error) =>
+        this.logger.error(`Échec du traitement du message ${topic} : ${error.message}`),
+      );
+    });
   }
 
-  // Transforme un message brut en mesure vérifiée, ou le rejette en expliquant pourquoi
-  handle(topic: string, payload: Buffer): Measurement | undefined {
+  // Message brut : traduction, vérification, enregistrement.
+  // Renvoie la mesure enregistrée, ou undefined si le message est rejeté.
+  async handle(topic: string, payload: Buffer): Promise<Measurement | undefined> {
+    let measurement: Measurement;
     try {
       const [, sensorType, deviceId] = topic.split('/');
-      const measurement = translate(sensorType, this.parse(payload));
+      measurement = translate(sensorType, this.parse(payload));
       if (measurement.deviceId !== deviceId) {
         throw new RejectedMessageError(
           `le message vient de ${measurement.deviceId} mais arrive sur le topic de ${deviceId}`,
         );
       }
       checkConsistency(measurement);
-      this.logger.log(`Mesure reçue de ${deviceId} : ${measurement.value} ${measurement.unit}`);
-      return measurement;
     } catch (error) {
       if (!(error instanceof RejectedMessageError)) throw error;
       this.logger.warn(`Message rejeté sur ${topic} : ${error.message}`);
       return undefined;
     }
+
+    await this.store.save(measurement);
+    this.logger.log(
+      `Mesure enregistrée pour ${measurement.deviceId} : ${measurement.value} ${measurement.unit}`,
+    );
+    return measurement;
   }
 
   private parse(payload: Buffer): unknown {
