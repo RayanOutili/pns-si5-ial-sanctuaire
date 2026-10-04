@@ -80,6 +80,42 @@ services:
       retries: 6
     restart: unless-stopped
 
+  # Gateway : seule porte d'entrée côté web, route /api vers le backend
+  traefik:
+    image: traefik:v3.7
+    container_name: sanctuaire-traefik
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --entrypoints.web.address=:80
+      - --api.dashboard=true
+      - --api.insecure=true
+    ports:
+      - "80:80"
+      - "8080:8080" # dashboard
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    restart: unless-stopped
+
+  # Backend (Spring Boot), joignable uniquement à travers Traefik
+  backend:
+    build: ./backend
+    container_name: sanctuaire-backend
+    environment:
+      BUSINESS_DB_HOST: business-db
+      BUSINESS_DB_PORT: 5432
+      BUSINESS_DB_NAME: ${BUSINESS_DB_NAME:-sanctuary}
+      BUSINESS_DB_USER: ${BUSINESS_DB_USER:-backend}
+      BUSINESS_DB_PASSWORD: ${BUSINESS_DB_PASSWORD:-backend}
+    depends_on:
+      business-db:
+        condition: service_healthy
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.backend.rule=PathPrefix(`/api`)
+      - traefik.http.services.backend.loadbalancer.server.port=8080
+    restart: unless-stopped
+
 volumes:
   measurements-data:
   business-data:
