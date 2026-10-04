@@ -1,4 +1,5 @@
 import { MqttService } from '../mqtt/mqtt.service';
+import { MeasurementPublisher } from '../publishing/measurement-publisher.service';
 import { SensorDirectory } from '../registry/sensor-directory.service';
 import { MeasurementStore } from '../storage/measurement-store.service';
 import { IngestionService } from './ingestion.service';
@@ -16,16 +17,21 @@ describe('IngestionService', () => {
         : undefined,
     ),
   };
+  const publisher = { publish: jest.fn().mockResolvedValue(undefined) };
   const service = new IngestionService(
     { subscribe: jest.fn() } as unknown as MqttService,
     store as unknown as MeasurementStore,
     directory as unknown as SensorDirectory,
+    publisher as unknown as MeasurementPublisher,
   );
   const message = (body: object) => Buffer.from(JSON.stringify(body));
 
-  beforeEach(() => store.save.mockClear());
+  beforeEach(() => {
+    store.save.mockClear();
+    publisher.publish.mockClear();
+  });
 
-  it('enregistre la mesure rattachée à son sujet', async () => {
+  it('enregistre puis republie la mesure rattachée à son sujet', async () => {
     const measurement = await service.handle(
       'capteurs/sonde-bassin/t7',
       message({ dev: 't7', v: 2150, u: 'cC', ts: 1759528800 }),
@@ -34,6 +40,7 @@ describe('IngestionService', () => {
     expect(measurement?.value).toBe(21.5);
     expect(measurement?.subject).toEqual({ type: 'enclosure', id: 'bassin-loutres' });
     expect(store.save).toHaveBeenCalledWith(measurement);
+    expect(publisher.publish).toHaveBeenCalledWith(measurement);
   });
 
   it('rejette la mesure d\'un capteur inconnu du registre', async () => {
@@ -44,6 +51,7 @@ describe('IngestionService', () => {
 
     expect(measurement).toBeUndefined();
     expect(store.save).not.toHaveBeenCalled();
+    expect(publisher.publish).not.toHaveBeenCalled();
   });
 
   it('rejette une valeur incohérente sans l\'enregistrer', async () => {

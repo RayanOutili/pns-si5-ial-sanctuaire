@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { MqttService } from '../mqtt/mqtt.service';
+import { MeasurementPublisher } from '../publishing/measurement-publisher.service';
 import { SensorDirectory } from '../registry/sensor-directory.service';
 import { MeasurementStore } from '../storage/measurement-store.service';
 import { checkConsistency } from './consistency/consistency-checker';
@@ -19,6 +20,7 @@ export class IngestionService implements OnModuleInit {
     private readonly mqtt: MqttService,
     private readonly store: MeasurementStore,
     private readonly directory: SensorDirectory,
+    private readonly publisher: MeasurementPublisher,
   ) {}
 
   onModuleInit() {
@@ -29,7 +31,8 @@ export class IngestionService implements OnModuleInit {
     });
   }
 
-  // Message brut : traduction, vérification, rattachement au sujet, enregistrement.
+  // Message brut : traduction, vérification, rattachement au sujet, enregistrement,
+  // puis republication de la mesure propre pour le backend.
   // Renvoie la mesure enregistrée, ou undefined si le message est rejeté.
   async handle(topic: string, payload: Buffer): Promise<AttributedMeasurement | undefined> {
     let measurement: AttributedMeasurement;
@@ -50,8 +53,10 @@ export class IngestionService implements OnModuleInit {
     }
 
     await this.store.save(measurement);
+    // Publiée seulement une fois enregistrée : le backend ne reçoit jamais une mesure perdue
+    await this.publisher.publish(measurement);
     this.logger.log(
-      `Mesure enregistrée pour ${measurement.subject.type} ${measurement.subject.id} : ${measurement.value} ${measurement.unit}`,
+      `Mesure enregistrée et republiée pour ${measurement.subject.type} ${measurement.subject.id} : ${measurement.value} ${measurement.unit}`,
     );
     return measurement;
   }
