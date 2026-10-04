@@ -53,6 +53,21 @@ services:
       retries: 6
     restart: unless-stopped
 
+  # Ms télémétrie (NestJS)
+  telemetry:
+    build: ./telemetrie
+    container_name: sanctuaire-telemetry
+    environment:
+      PORT: 3000
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/sante"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+
 volumes:
   measurements-data:
   business-data:
