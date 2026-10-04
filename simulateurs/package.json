@@ -1,0 +1,12 @@
+{
+  "name": "sanctuary-simulators",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Simulateurs de capteurs pour tester le système sans matériel",
+  "scripts": {
+    "sonde-bassin": "node sonde-bassin.js"
+  },
+  "dependencies": {
+    "mqtt": "^5.16.0"
+  }
+}
