@@ -11,6 +11,9 @@ spring:
       ddl-auto: validate
     open-in-view: false
 
+mqtt:
+  url: ${MQTT_URL:tcp://localhost:1883}
+
 # Santé exposée sur /api/sante, comme le ms télémétrie expose /sante
 management:
   endpoints:

@@ -107,8 +107,11 @@ services:
       BUSINESS_DB_NAME: ${BUSINESS_DB_NAME:-sanctuary}
       BUSINESS_DB_USER: ${BUSINESS_DB_USER:-backend}
       BUSINESS_DB_PASSWORD: ${BUSINESS_DB_PASSWORD:-backend}
+      MQTT_URL: tcp://emqx:1883
     depends_on:
       business-db:
+        condition: service_healthy
+      emqx:
         condition: service_healthy
     labels:
       - traefik.enable=true
