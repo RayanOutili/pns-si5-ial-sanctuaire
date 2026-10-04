@@ -295,3 +295,27 @@ sequenceDiagram
 
 
 ## Stack technique
+
+| Partie | Choix | Pourquoi |
+|---|---|---|
+| Front | Angular | même logique de modules et d'injection de dépendances que NestJS, gardes de route par rôle |
+| Temps réel | WebSocket (Socket.IO) | les alertes poussées sans recharger, intégré à NestJS |
+| Backend | NestJS | les modules suivent les bounded contexts, client MQTT intégré |
+| Accès aux données | TypeORM | intégré à NestJS, les repositories du modèle tactique |
+| Broker | EMQX | MQTT est léger et adapté aux capteurs, et EMQX signale quand un capteur se déconnecte |
+| Gateway | Traefik | une seule entrée, HTTPS automatique, configuré depuis docker compose |
+| Base | PostgreSQL + TimescaleDB | un seul moteur, du SQL partout, et l'extension TimescaleDB pour les mesures dans le temps |
+| Authentification | JWT dans le backend | standard, pas de serveur d'identité à faire tourner |
+| Tests et CI | Jest, GitHub Actions | tests et build à chaque push |
+| Déploiement | Docker Compose, nginx pour servir le front | tout se lance avec une commande |
+
+On avait d'abord pensé à SQLite. On l'a abandonné : il n'accepte qu'une écriture à la fois alors
+que les capteurs écrivent en continu, et il n'a rien de prévu pour les séries temporelles. On a
+aussi regardé InfluxDB, mais il fallait un second moteur de base et un autre langage de requête,
+pour un volume de données qui reste faible.
+
+Il n'y a qu'une base, avec un schéma par bounded context. Les comptes utilisateurs sont dans
+leur propre schéma, et chaque module a son propre rôle PostgreSQL : le module qui reçoit les
+capteurs n'a aucun droit sur les comptes. Si la base tombe, tout s'arrête. C'est un risque
+assumé, traité dans l'analyse des risques : redémarrage automatique, sauvegardes, et EMQX
+garde les messages en attente pendant une coupure courte.
