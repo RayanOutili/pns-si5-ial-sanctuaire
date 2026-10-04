@@ -28,14 +28,14 @@ colonne indique le bounded context qui en est responsable (voir plus bas).
 
 | Donnée | D'où elle vient | Comment elle arrive | Fréquence prévue | Contexte |
 |---|---|---|---|---|
-| Température et humidité de l'enclos | capteur d'enclos | MQTT | toutes les 5 min | Ingestion |
-| Température de l'eau du bassin | sonde de bassin | MQTT | toutes les 5 min | Ingestion |
-| Poids | balance ou mangeoire connectée | MQTT | à chaque pesée | Ingestion |
-| Température corporelle | capteur individuel | MQTT | toutes les 15 min | Ingestion |
-| Position GPS | balise de l'animal | on interroge l'API du fabricant | toutes les 15 min | Ingestion |
-| Présence dans un enclos collectif | compteur de passage | MQTT | à chaque passage | Ingestion |
-| Porte ou clôture | capteur de porte | MQTT | à chaque ouverture ou fermeture | Ingestion |
-| État des capteurs | broker MQTT | message envoyé quand un capteur se déconnecte | quand un capteur tombe | Ingestion |
+| Température et humidité de l'enclos | capteur d'enclos | MQTT | toutes les 5 min | Télémétrie |
+| Température de l'eau du bassin | sonde de bassin | MQTT | toutes les 5 min | Télémétrie |
+| Poids | balance ou mangeoire connectée | MQTT | à chaque pesée | Télémétrie |
+| Température corporelle | capteur individuel | MQTT | toutes les 15 min | Télémétrie |
+| Position GPS | balise de l'animal | on interroge l'API du fabricant | toutes les 15 min | Télémétrie |
+| Présence dans un enclos collectif | compteur de passage | MQTT | à chaque passage | Télémétrie |
+| Porte ou clôture | capteur de porte | MQTT | à chaque ouverture ou fermeture | Télémétrie |
+| État des capteurs | broker MQTT | message envoyé quand un capteur se déconnecte | quand un capteur tombe | Télémétrie |
 | Observations, repas | soigneur | formulaire | au fil de la journée | Soins quotidiens |
 | Consultations, traitements | vétérinaire | formulaire | à la demande | Dossier médical |
 | Seuils d'alerte | vétérinaire | formulaire | rarement | Surveillance |
@@ -79,13 +79,13 @@ de variables, d'événements).
 ### Sous-domaines et bounded contexts
 
 Chaque sous-domaine a son bounded context : une frontière à l'intérieur de laquelle le modèle
-et le vocabulaire restent cohérents. Dans notre backend, un bounded context correspond à un
-module, pas à un microservice.
+et le vocabulaire restent cohérents. Un bounded context n'est pas forcément un microservice. Chez nous, la télémétrie est un
+service à part, et tous les autres contextes sont des modules du backend.
 
 | Bounded context | Ce dont il s'occupe | Type de sous-domaine |
 |---|---|---|
 | Surveillance | appliquer les règles aux mesures, déclencher et suivre les alertes | cœur |
-| Ingestion | recevoir les mesures des capteurs et du GPS, les valider, les rattacher à un sujet | support |
+| Télémétrie | recevoir les mesures des capteurs et du GPS, les valider, les rattacher à un sujet | support |
 | Registre | les animaux, les enclos, les capteurs installés, les affectations des soigneurs | support |
 | Soins quotidiens | les observations et les repas notés par les soigneurs | support |
 | Dossier médical | les consultations et traitements du vétérinaire | support |
@@ -112,7 +112,7 @@ Les flèches vont du contexte qui fournit l'information (upstream) vers celui qu
 flowchart LR
   capteurs(["Capteurs, format du fabricant"])
   gpsApi(["API GPS du fabricant"])
-  ingestion["Ingestion"]
+  telemetrie["Télémétrie"]
   registre["Registre"]
   surveillance["Surveillance"]
   soins["Soins quotidiens"]
@@ -121,10 +121,10 @@ flowchart LR
   notif["Notifications"]
   auth["Authentification"]
 
-  capteurs -->|"couche anticorruption"| ingestion
-  gpsApi -->|"couche anticorruption"| ingestion
-  registre -->|"quel capteur pour quel sujet"| ingestion
-  ingestion -->|"MesureEnregistrée"| surveillance
+  capteurs -->|"traduction et vérification"| telemetrie
+  gpsApi -->|"traduction et vérification"| telemetrie
+  registre -->|"quel capteur pour quel sujet"| telemetrie
+  telemetrie -->|"MesureEnregistrée"| surveillance
   registre -->|"AnimalTransféré"| surveillance
   surveillance -->|"AlerteDéclenchée"| notif
   soins -->|"ObservationSignalée"| medical
@@ -133,9 +133,10 @@ flowchart LR
   auth -.->|"rôle de l'utilisateur"| tdb
 ```
 
-Les capteurs et l'API GPS imposent leur propre format. Ingestion sert de couche
-anticorruption : ces formats ne sortent jamais d'Ingestion, et le reste du système ne connaît
-que des Mesure. Changer de modèle de capteur ne touche donc qu'un seul contexte.
+Les capteurs et l'API GPS ont chacun leur propre format. La télémétrie se charge de les
+traduire et de les vérifier, si bien que ces formats ne sortent jamais d'elle et que le reste
+du système ne connaît que des Mesure. Changer de modèle de capteur ne touche donc qu'un seul
+contexte.
 
 ### Modèle à l'intérieur des contextes
 
@@ -164,41 +165,81 @@ stateDiagram-v2
 
 ## Architecture
 
-Les capteurs publient leurs mesures en MQTT sur un broker EMQX, auquel le backend s'abonne.
-La balise GPS est l'exception : on interroge l'API de son fabricant toutes les 15 minutes.
-Côté web, tout passe par Traefik, qui envoie `/` vers le front Angular et `/api` et `/ws`
-vers le backend. Au total, cinq conteneurs, dont deux qu'on code nous-mêmes.
+Les capteurs publient leurs mesures en MQTT sur un broker EMQX. Un service de télémétrie les
+reçoit, interroge aussi l'API du fabricant des balises GPS toutes les 15 minutes, et enregistre
+le tout dans sa propre base. Côté web, tout passe par Traefik, qui envoie `/` vers le front
+Angular et `/api` et `/ws` vers le backend. On code trois applications, le front, le backend et
+la télémétrie.
 
 ```mermaid
 flowchart LR
-  nav["Navigateur"] -->|"HTTPS, WebSocket"| traefik["Traefik"]
   capteurs["Capteurs"] -->|"MQTT"| emqx["EMQX"]
+  emqx -->|"capteurs/#"| tele["Service de télémétrie"]
+  tele -->|"toutes les 15 min"| gps["API GPS du fabricant"]
+  tele --> ts[("TimescaleDB, mesures")]
+  tele -->|"evenements/mesures"| emqx
+  emqx -->|"evenements/mesures"| backend["Backend NestJS"]
+  nav["Navigateur"] -->|"HTTPS, WebSocket"| traefik["Traefik"]
   traefik -->|"/"| front["Front Angular"]
-  traefik -->|"/api, /ws"| backend["Backend NestJS"]
-  emqx -->|"capteurs/#"| backend
-  backend -->|"toutes les 15 min"| gps["API GPS du fabricant"]
-  backend --> pg[("PostgreSQL + TimescaleDB")]
+  traefik -->|"/api, /ws"| backend
+  backend -->|"séries de mesures"| tele
+  backend --> pg[("PostgreSQL, métier et comptes")]
 ```
+
+### Pourquoi la télémétrie est un service à part
+
+C'est la partie qui traite les données de la façon la plus différente, avec un flux continu
+d'écritures, des séries temporelles et des formats propres à chaque fabricant. La séparer évite
+qu'une rafale de messages capteurs ralentisse les écrans des utilisateurs, et les mesures
+continuent d'être enregistrées même si le backend redémarre.
+
+Un message brut n'est pas exploitable tel quel. Voici ce qu'envoie la balance de Nayla.
+
+```
+capteurs/balance/b12   {"dev": "b12", "w": 92050, "u": "g", "ts": 1759528800}
+```
+
+La télémétrie comprend le format du fabricant, vérifie que la valeur est plausible, retrouve
+que b12 est la balance de Nayla et enregistre la mesure. Elle publie ensuite une mesure propre.
+
+```
+evenements/mesures   {"sujet": "animal/nayla", "grandeur": "poids", "valeur": 92.05, "unite": "kg"}
+```
+
+Le backend s'abonne à ce second topic, jamais aux capteurs. S'il lisait les messages bruts, il
+devrait refaire ces étapes. La logique serait alors en double, et les deux pourraient se
+contredire, par exemple avec une alerte déclenchée sur une valeur que la télémétrie a rejetée.
+On passe par EMQX plutôt que par un appel direct pour deux raisons. Si le backend est arrêté,
+le broker garde les messages et les lui donne au redémarrage, et la télémétrie n'a pas besoin
+de savoir qui écoute.
+
+Pour savoir quel capteur appartient à quel animal, la télémétrie s'appuie sur le Registre, qui
+publie chaque association sur un topic retenu d'EMQX. Le broker garde le dernier message, et la
+télémétrie le récupère dès son démarrage.
+
+En contrepartie, il y a un service de plus à déployer, et les tableaux de bord doivent demander
+les séries de mesures à la télémétrie au lieu de les lire directement.
 
 ### À l'intérieur du backend
 
 Le backend est un monolithe modulaire : un module NestJS par bounded context. Les données n'y
 sont pas toutes traitées de la même façon :
 
-- les mesures passent par un pipeline : traduire le message du capteur, vérifier que la valeur
-  est plausible, retrouver le sujet concerné, enregistrer ;
 - la surveillance est en architecture hexagonale, pour que les règles d'alerte se testent sans
   base ni broker ;
-- les tableaux de bord ne font que lire et assembler ce que les autres modules savent.
+- les formulaires passent par des contrôleurs qui vérifient le jeton et les données, puis
+  enregistrent ;
+- les tableaux de bord ne font que lire et assembler ce que savent les autres modules et la
+  télémétrie.
 
 ```mermaid
 flowchart LR
   emqx(["EMQX"])
-  gps(["API GPS"])
+  tele(["Service de télémétrie"])
   traefik(["Traefik"])
   pg[("PostgreSQL")]
   subgraph backend["Backend NestJS"]
-    ingestion["Ingestion"]
+    ecoute["Écoute de evenements/mesures"]
     api["Contrôleurs REST et WebSocket"]
     surveillance["Surveillance"]
     registre["Registre"]
@@ -208,37 +249,33 @@ flowchart LR
     auth["Auth"]
     notif["Notifications"]
   end
-  emqx --> ingestion
-  gps --> ingestion
+  emqx --> ecoute
+  ecoute -.->|"MesureEnregistrée"| surveillance
+  registre -.->|"association capteur, topic retenu"| emqx
   traefik --> api
-  ingestion -->|"quel sujet ?"| registre
-  ingestion -.->|"MesureEnregistrée"| surveillance
   surveillance -.->|"AlerteDéclenchée"| notif
   soins -.->|"ObservationSignalée"| medical
   api --> auth & soins & medical & surveillance & tdb
   tdb --> registre & surveillance
+  tdb -->|"séries"| tele
   notif -->|"push"| api
   backend --> pg
 ```
 
-Flèches pleines : un module en appelle un autre. Pointillés : un événement du domaine.
+Les flèches pleines sont des appels, les pointillés des événements.
 
 Les modules se parlent de deux façons. Pour poser une question, un module appelle le service
 que l'autre expose. Pour annoncer un fait, il émet un événement du domaine, sans savoir qui
-l'écoute. Un module ne lit jamais les tables d'un autre : c'est ce qui garde les bounded
-contexts séparés, et ce qui permettrait d'en sortir un en service à part plus tard.
-
-Une évolution qu'on envisage justement : sortir l'ingestion dans un microservice de
-télémétrie. Il continuerait d'enregistrer les mesures pendant un redémarrage du backend, et
-on pourrait le dimensionner à part si le nombre de capteurs augmente. En contrepartie, il
-faudrait un service de plus et faire passer par le broker la communication entre les deux.
-On n'a pas encore tranché : pour l'instant le volume reste faible, et le module suffit.
+l'écoute. Un module ne lit jamais les tables d'un autre. C'est ce qui garde les bounded
+contexts séparés, et ce qui permettrait d'en sortir un autre en service à part plus tard,
+comme on l'a fait pour la télémétrie.
 
 ### Le front
 
 Une seule application Angular. Après la connexion, le rôle contenu dans le jeton décide de la
 vue affichée. Chaque écran fait un seul appel au backend, qui assemble les données de
-plusieurs modules : le front reste simple et les droits sont vérifiés une seule fois.
+plusieurs modules et de la télémétrie. Le front reste simple et les droits sont vérifiés une
+seule fois.
 
 | Vue | Ce qu'on y voit | Appel principal |
 |---|---|---|
@@ -256,18 +293,21 @@ Une porte reste ouverte :
 sequenceDiagram
   participant Capteur as Capteur de porte
   participant EMQX
-  participant Ingestion
+  participant Tele as Télémétrie
   participant Surveillance
   participant Notifications
   participant Front as Front soigneur
   Capteur->>EMQX: publie "porte ouverte"
-  EMQX->>Ingestion: message
-  Ingestion->>Ingestion: valide, retrouve l'enclos, enregistre
-  Ingestion-)Surveillance: MesureEnregistrée
+  EMQX->>Tele: message brut
+  Tele->>Tele: traduit, valide, retrouve l'enclos, enregistre
+  Tele->>EMQX: mesure propre sur evenements/mesures
+  EMQX->>Surveillance: MesureEnregistrée
   Surveillance->>Surveillance: ouverte depuis plus de 15 min ?
   Surveillance-)Notifications: AlerteDéclenchée
   Notifications->>Front: alerte en direct
 ```
+
+Surveillance et Notifications sont deux modules du backend.
 
 Une soigneuse se connecte et note une observation (les appels passent par Traefik, omis ici) :
 
@@ -277,12 +317,14 @@ sequenceDiagram
   participant Front as Front Angular
   participant Back as Backend
   participant DB as PostgreSQL
+  participant Tele as Télémétrie
   S->>Front: identifiants
   Front->>Back: POST /api/auth/login
   Back->>DB: vérifie le compte
   Back-->>Front: jeton avec le rôle soigneur
   Front->>Back: GET /api/tableaux/soigneur
-  Back->>DB: enclos affectés, dernières mesures, alertes
+  Back->>DB: enclos affectés, alertes en cours
+  Back->>Tele: dernières mesures de ces enclos
   Back-->>Front: tout l'écran en une réponse
   S->>Front: note une observation
   Front->>Back: POST /api/soins/observations
@@ -300,22 +342,22 @@ sequenceDiagram
 |---|---|---|
 | Front | Angular | même logique de modules et d'injection de dépendances que NestJS, gardes de route par rôle |
 | Temps réel | WebSocket (Socket.IO) | les alertes poussées sans recharger, intégré à NestJS |
-| Backend | NestJS | les modules suivent les bounded contexts, client MQTT intégré |
+| Backend et télémétrie | NestJS | un module par bounded context, injection de dépendances pour l'hexagonal, client MQTT intégré, même TypeScript que le front |
 | Accès aux données | TypeORM | intégré à NestJS, les repositories du modèle tactique |
 | Broker | EMQX | MQTT est léger et adapté aux capteurs, et EMQX signale quand un capteur se déconnecte |
 | Gateway | Traefik | une seule entrée, HTTPS automatique, configuré depuis docker compose |
-| Base | PostgreSQL + TimescaleDB | un seul moteur, du SQL partout, et l'extension TimescaleDB pour les mesures dans le temps |
+| Bases | PostgreSQL et TimescaleDB | PostgreSQL pour le métier et les comptes, TimescaleDB pour les mesures dans le temps |
 | Authentification | JWT dans le backend | standard, pas de serveur d'identité à faire tourner |
 | Tests et CI | Jest, GitHub Actions | tests et build à chaque push |
 | Déploiement | Docker Compose, nginx pour servir le front | tout se lance avec une commande |
 
 On avait d'abord pensé à SQLite. On l'a abandonné : il n'accepte qu'une écriture à la fois alors
 que les capteurs écrivent en continu, et il n'a rien de prévu pour les séries temporelles. On a
-aussi regardé InfluxDB, mais il fallait un second moteur de base et un autre langage de requête,
-pour un volume de données qui reste faible.
+aussi regardé InfluxDB, mais c'est un autre moteur avec son propre langage de requête, alors que TimescaleDB
+reste du PostgreSQL, avec le même SQL et les mêmes outils pour nos deux bases.
 
-Il n'y a qu'une base, avec un schéma par bounded context. Les comptes utilisateurs sont dans
-leur propre schéma, et chaque module a son propre rôle PostgreSQL : le module qui reçoit les
-capteurs n'a aucun droit sur les comptes. Si la base tombe, tout s'arrête. C'est un risque
-assumé, traité dans l'analyse des risques : redémarrage automatique, sauvegardes, et EMQX
-garde les messages en attente pendant une coupure courte.
+Il y a deux bases, une par service. Celle des mesures appartient à la télémétrie. Celle du
+backend contient les données métier, avec un schéma par bounded context, et les comptes
+utilisateurs. Les comptes ne sont donc jamais dans la même base que les données des capteurs.
+Si la base du backend tombe, les mesures continuent d'être enregistrées. Si c'est celle des
+mesures, EMQX garde les messages en attente pendant une coupure courte.
