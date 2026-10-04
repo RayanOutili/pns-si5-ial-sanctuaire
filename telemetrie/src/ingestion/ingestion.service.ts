@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { MqttService } from '../mqtt/mqtt.service';
+import { checkConsistency } from './consistency/consistency-checker';
 import { Measurement } from './measurement';
 import { RejectedMessageError } from './rejected-message.error';
 import { translate } from './translators';
@@ -18,7 +19,7 @@ export class IngestionService implements OnModuleInit {
     this.mqtt.subscribe(SENSOR_TOPICS, (topic, payload) => this.handle(topic, payload));
   }
 
-  // Transforme un message brut en mesure, ou le rejette en expliquant pourquoi
+  // Transforme un message brut en mesure vérifiée, ou le rejette en expliquant pourquoi
   handle(topic: string, payload: Buffer): Measurement | undefined {
     try {
       const [, sensorType, deviceId] = topic.split('/');
@@ -28,6 +29,7 @@ export class IngestionService implements OnModuleInit {
           `le message vient de ${measurement.deviceId} mais arrive sur le topic de ${deviceId}`,
         );
       }
+      checkConsistency(measurement);
       this.logger.log(`Mesure reçue de ${deviceId} : ${measurement.value} ${measurement.unit}`);
       return measurement;
     } catch (error) {

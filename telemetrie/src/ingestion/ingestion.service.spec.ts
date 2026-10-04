@@ -15,6 +15,15 @@ describe('IngestionService', () => {
     expect(measurement?.quantity).toBe('water_temperature');
   });
 
+  it('rejette une valeur incohérente', () => {
+    const measurement = service.handle(
+      'capteurs/sonde-bassin/t7',
+      message({ dev: 't7', v: 8700, u: 'cC', ts: 1759528800 }),
+    );
+
+    expect(measurement).toBeUndefined();
+  });
+
   it('rejette un type de capteur inconnu', () => {
     expect(service.handle('capteurs/inconnu/x1', message({ dev: 'x1' }))).toBeUndefined();
   });
