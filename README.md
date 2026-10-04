@@ -369,3 +369,60 @@ backend contient les données métier, avec un schéma par bounded context, et l
 utilisateurs. Les comptes ne sont donc jamais dans la même base que les données des capteurs.
 Si la base du backend tombe, les mesures continuent d'être enregistrées. Si c'est celle des
 mesures, EMQX garde les messages en attente pendant une coupure courte.
+
+## Lancer le projet
+
+Il faut Docker et Node 22. Pour lancer les tests du backend en dehors de Docker, il faut aussi
+Java 21.
+
+```bash
+docker compose up --build
+```
+
+Le premier lancement est long, le temps de télécharger les images et les dépendances Maven.
+Une fois tout démarré, voici où trouver chaque service.
+
+| Service | Adresse |
+|---|---|
+| API du backend, via Traefik | http://localhost/api/sante |
+| Ms télémétrie | http://localhost:3000/sante |
+| Dashboard EMQX | http://localhost:18083 (admin / public) |
+| Dashboard Traefik | http://localhost:8080 |
+| Base des mesures (TimescaleDB) | localhost:5433 |
+| Base métier (PostgreSQL) | localhost:5432 |
+
+Les identifiants des bases ont des valeurs par défaut. Pour les changer, copier `.env.example`
+en `.env`.
+
+### Démo sans capteur
+
+Le simulateur envoie des messages au format du fabricant de la sonde de bassin `t7`, rattachée
+au bassin des loutres dans le registre.
+
+```bash
+cd simulateurs
+npm install
+node sonde-bassin.js            # une mesure normale toutes les 5 s
+node sonde-bassin.js --pic      # une seule mesure à 24,8 °C
+node sonde-bassin.js --absurde  # une seule mesure impossible, rejetée par la télémétrie
+```
+
+Pour suivre le trajet d'une mesure, regarder les logs de la télémétrie puis la base des mesures.
+
+```bash
+docker compose logs -f telemetry
+docker exec sanctuaire-measurements-db psql -U telemetry -d measurements \
+  -c "select recorded_at, subject_id, value, unit from measurements order by recorded_at desc limit 5"
+```
+
+Les mesures propres republiées pour le backend se voient en s'abonnant à `evenements/mesures`
+depuis le client WebSocket du dashboard EMQX.
+
+### Tests
+
+```bash
+(cd telemetrie && npm test)
+(cd backend && ./mvnw test)
+```
+
+La CI lance les mêmes tests et le build des deux applis à chaque push sur main et sur chaque PR.
