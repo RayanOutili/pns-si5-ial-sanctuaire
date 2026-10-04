@@ -29,8 +29,10 @@ venv/
 *.env
 .env
 .env.*
+!.env.example
 
 # Divers
 *.log
 dist/
 build/
+coverage/

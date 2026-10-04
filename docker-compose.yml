@@ -1,0 +1,58 @@
+name: sanctuaire
+
+services:
+  # Broker MQTT : reçoit les messages des capteurs et transporte les mesures vérifiées
+  emqx:
+    image: emqx/emqx:5.8
+    container_name: sanctuaire-emqx
+    ports:
+      - "1883:1883"   # MQTT
+      - "18083:18083" # dashboard
+    healthcheck:
+      test: ["CMD", "/opt/emqx/bin/emqx", "ctl", "status"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+
+  # Base des mesures, propriété du ms télémétrie
+  measurements-db:
+    image: timescale/timescaledb:latest-pg17
+    container_name: sanctuaire-measurements-db
+    environment:
+      POSTGRES_DB: ${MEASUREMENTS_DB_NAME:-measurements}
+      POSTGRES_USER: ${MEASUREMENTS_DB_USER:-telemetry}
+      POSTGRES_PASSWORD: ${MEASUREMENTS_DB_PASSWORD:-telemetry}
+    ports:
+      - "5433:5432"
+    volumes:
+      - measurements-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+
+  # Base métier du backend (un schéma par module) et comptes utilisateurs
+  business-db:
+    image: postgres:17
+    container_name: sanctuaire-business-db
+    environment:
+      POSTGRES_DB: ${BUSINESS_DB_NAME:-sanctuary}
+      POSTGRES_USER: ${BUSINESS_DB_USER:-backend}
+      POSTGRES_PASSWORD: ${BUSINESS_DB_PASSWORD:-backend}
+    ports:
+      - "5432:5432"
+    volumes:
+      - business-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+
+volumes:
+  measurements-data:
+  business-data:
