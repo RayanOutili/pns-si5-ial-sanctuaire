@@ -59,6 +59,10 @@ services:
     container_name: sanctuaire-telemetry
     environment:
       PORT: 3000
+      MQTT_URL: mqtt://emqx:1883
+    depends_on:
+      emqx:
+        condition: service_healthy
     ports:
       - "3000:3000"
     healthcheck:
