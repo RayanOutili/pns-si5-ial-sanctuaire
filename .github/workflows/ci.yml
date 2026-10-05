@@ -1,0 +1,41 @@
+name: CI
+
+# Tests et build des deux applis à chaque push sur main et sur chaque PR
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  telemetrie:
+    name: Ms télémétrie (NestJS)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: telemetrie
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: telemetrie/package-lock.json
+      - run: npm ci
+      # Les tests de contrat lisent les schémas du dossier contrats à la racine
+      - run: npm test
+      - run: npm run build
+
+  backend:
+    name: Backend (Spring Boot)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - run: ./mvnw -B verify
