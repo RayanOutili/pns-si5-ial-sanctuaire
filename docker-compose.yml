@@ -27,6 +27,7 @@ services:
       - "5433:5432"
     volumes:
       - measurements-data:/var/lib/postgresql/data
+      - ./telemetrie/db/init.sql:/docker-entrypoint-initdb.d/01-measurements.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
@@ -48,6 +49,32 @@ services:
       - business-data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+
+  # Ms télémétrie (NestJS)
+  telemetry:
+    build: ./telemetrie
+    container_name: sanctuaire-telemetry
+    environment:
+      PORT: 3000
+      MQTT_URL: mqtt://emqx:1883
+      MEASUREMENTS_DB_HOST: measurements-db
+      MEASUREMENTS_DB_PORT: 5432
+      MEASUREMENTS_DB_NAME: ${MEASUREMENTS_DB_NAME:-measurements}
+      MEASUREMENTS_DB_USER: ${MEASUREMENTS_DB_USER:-telemetry}
+      MEASUREMENTS_DB_PASSWORD: ${MEASUREMENTS_DB_PASSWORD:-telemetry}
+    depends_on:
+      emqx:
+        condition: service_healthy
+      measurements-db:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/sante"]
       interval: 10s
       timeout: 5s
       retries: 6
