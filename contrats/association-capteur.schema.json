@@ -1,0 +1,22 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:sanctuaire:contrat:association-capteur",
+  "title": "Association d'un capteur à son sujet",
+  "description": "Publiée par le Registre du backend, en message retenu sur evenements/capteurs/<deviceId>. La télémétrie s'en sert pour savoir à quel animal ou enclos appartient chaque mesure.",
+  "type": "object",
+  "required": ["deviceId", "quantity", "subject"],
+  "additionalProperties": false,
+  "properties": {
+    "deviceId": { "type": "string", "minLength": 1 },
+    "quantity": { "type": "string", "enum": ["water_temperature"] },
+    "subject": {
+      "type": "object",
+      "required": ["type", "id"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "type": "string", "enum": ["enclosure", "animal"] },
+        "id": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

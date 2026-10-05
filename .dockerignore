@@ -1,0 +1,8 @@
+# Contexte de build à la racine du répo (pour copier le dossier contrats)
+**/node_modules
+**/dist
+**/target
+**/coverage
+.git
+.idea
+*.log

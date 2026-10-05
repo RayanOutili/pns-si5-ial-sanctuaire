@@ -145,7 +145,7 @@ contexte.
 | Entité | Animal, Enclos, Capteur : identifiés par un identifiant qui ne change pas |
 | Value object | Mesure (valeur, unité, date), PlageNormale (min, max), ZoneGPS : définis par leur valeur, jamais modifiés |
 | Agrégat | ProfilDeSurveillance regroupe les règles d'un sujet (plages normales, tendances, zone) et on ne modifie une règle qu'en passant par lui ; Alerte gère son propre cycle de vie |
-| Repository | un par agrégat, par exemple AlerteRepository : le domaine ne voit que l'interface, TypeORM est derrière |
+| Repository | un par agrégat, par exemple AlerteRepository : le domaine ne voit que l'interface, JPA est derrière |
 | Événement du domaine | MesureEnregistrée, AlerteDéclenchée, ObservationSignalée, AnimalTransféré |
 | Service du domaine | l'Évaluateur, qui applique les règles d'un profil à une mesure, une logique qui n'appartient à aucune entité en particulier |
 
@@ -178,7 +178,7 @@ flowchart LR
   tele -->|"toutes les 15 min"| gps["API GPS du fabricant"]
   tele --> ts[("TimescaleDB, mesures")]
   tele -->|"evenements/mesures"| emqx
-  emqx -->|"evenements/mesures"| backend["Backend NestJS"]
+  emqx -->|"evenements/mesures"| backend["Backend Spring Boot"]
   nav["Navigateur"] -->|"HTTPS, WebSocket"| traefik["Traefik"]
   traefik -->|"/"| front["Front Angular"]
   traefik -->|"/api, /ws"| backend
@@ -222,7 +222,7 @@ les séries de mesures à la télémétrie au lieu de les lire directement.
 
 ### À l'intérieur du backend
 
-Le backend est un monolithe modulaire : un module NestJS par bounded context. Les données n'y
+Le backend est un monolithe modulaire, avec un paquet Java par bounded context. Les données n'y
 sont pas toutes traitées de la même façon :
 
 - la surveillance est en architecture hexagonale, pour que les règles d'alerte se testent sans
@@ -238,7 +238,7 @@ flowchart LR
   tele(["Service de télémétrie"])
   traefik(["Traefik"])
   pg[("PostgreSQL")]
-  subgraph backend["Backend NestJS"]
+  subgraph backend["Backend Spring Boot"]
     ecoute["Écoute de evenements/mesures"]
     api["Contrôleurs REST et WebSocket"]
     surveillance["Surveillance"]
@@ -340,16 +340,24 @@ sequenceDiagram
 
 | Partie | Choix | Pourquoi |
 |---|---|---|
-| Front | Angular | même logique de modules et d'injection de dépendances que NestJS, gardes de route par rôle |
-| Temps réel | WebSocket (Socket.IO) | les alertes poussées sans recharger, intégré à NestJS |
-| Backend et télémétrie | NestJS | un module par bounded context, injection de dépendances pour l'hexagonal, client MQTT intégré, même TypeScript que le front |
-| Accès aux données | TypeORM | intégré à NestJS, les repositories du modèle tactique |
+| Front | Angular | même langage que la télémétrie, gardes de route par rôle |
+| Temps réel | WebSocket (STOMP) | les alertes poussées sans recharger, gérées par Spring côté backend |
+| Backend | Spring Boot 3, Java 21 | un paquet par bounded context, injection de dépendances pour brancher le domaine de la surveillance sur ses adaptateurs, transactions et événements internes fournis par Spring |
+| Télémétrie | NestJS, TypeScript | un service d'entrées et de sorties, léger, où Node est à l'aise |
+| Accès aux données | JPA et Flyway côté backend, TypeORM côté télémétrie | les repositories du modèle tactique, et des migrations SQL versionnées |
 | Broker | EMQX | MQTT est léger et adapté aux capteurs, et EMQX signale quand un capteur se déconnecte |
 | Gateway | Traefik | une seule entrée, HTTPS automatique, configuré depuis docker compose |
 | Bases | PostgreSQL et TimescaleDB | PostgreSQL pour le métier et les comptes, TimescaleDB pour les mesures dans le temps |
-| Authentification | JWT dans le backend | standard, pas de serveur d'identité à faire tourner |
-| Tests et CI | Jest, GitHub Actions | tests et build à chaque push |
+| Authentification | JWT avec Spring Security | standard, pas de serveur d'identité à faire tourner |
+| Tests et CI | JUnit, Jest, GitHub Actions | tests et build à chaque push |
 | Déploiement | Docker Compose, nginx pour servir le front | tout se lance avec une commande |
+
+Le backend et la télémétrie n'utilisent pas la même stack, et c'est voulu. Le backend porte la
+logique métier et le découpage en bounded contexts, et Spring Boot y apporte un cadre solide pour
+les transactions, l'injection de dépendances et l'accès aux données. La télémétrie ne fait que
+recevoir, vérifier, enregistrer et republier des messages, un travail d'entrées et de sorties pour
+lequel Node est léger et efficace. Les deux ne se parlent que par deux messages MQTT et un appel
+HTTP, dont le format est décrit en JSON Schema dans le dossier `contrats`.
 
 On avait d'abord pensé à SQLite. On l'a abandonné : il n'accepte qu'une écriture à la fois alors
 que les capteurs écrivent en continu, et il n'a rien de prévu pour les séries temporelles. On a

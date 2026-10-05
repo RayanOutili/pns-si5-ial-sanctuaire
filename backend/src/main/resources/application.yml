@@ -1,0 +1,25 @@
+spring:
+  application:
+    name: sanctuary-backend
+  datasource:
+    url: jdbc:postgresql://${BUSINESS_DB_HOST:localhost}:${BUSINESS_DB_PORT:5432}/${BUSINESS_DB_NAME:sanctuary}
+    username: ${BUSINESS_DB_USER:backend}
+    password: ${BUSINESS_DB_PASSWORD:backend}
+  jpa:
+    # Le schéma est géré par les migrations Flyway, Hibernate se contente de vérifier
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+mqtt:
+  url: ${MQTT_URL:tcp://localhost:1883}
+
+# Santé exposée sur /api/sante, comme le ms télémétrie expose /sante
+management:
+  endpoints:
+    web:
+      base-path: /api
+      path-mapping:
+        health: sante
+      exposure:
+        include: health
