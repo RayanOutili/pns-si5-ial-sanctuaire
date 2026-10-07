@@ -21,8 +21,13 @@ export class MqttService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     const url = this.config.get<string>('mqtt.url', 'mqtt://localhost:1883');
+    // session persistante donc EMQX met de côté les mesures qui arrivent pendant un arrêt
     this.client = connect(url, {
-      clientId: `telemetry-${Math.random().toString(16).slice(2, 10)}`,
+      clientId: this.config.get<string>('mqtt.clientId', 'telemetry'),
+      clean: false,
+      properties: {
+        sessionExpiryInterval: this.config.get<number>('mqtt.sessionExpirySeconds', 86400),
+      },
       protocolVersion: 5,
       reconnectPeriod: 2000,
     });

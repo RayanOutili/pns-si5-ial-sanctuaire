@@ -6,6 +6,10 @@ export default () => ({
   port: parseInt(process.env.PORT ?? '3000', 10),
   mqtt: {
     url: process.env.MQTT_URL ?? 'mqtt://localhost:1883',
+    // toujours le même identifiant pour qu'EMQX retrouve notre session au redémarrage
+    clientId: process.env.MQTT_CLIENT_ID ?? 'telemetry',
+    // durée pendant laquelle EMQX garde la session et les mesures d'un ms arrêté
+    sessionExpirySeconds: parseInt(process.env.MQTT_SESSION_EXPIRY_SECONDS ?? '86400', 10),
   },
   database: {
     host: process.env.MEASUREMENTS_DB_HOST ?? 'localhost',
