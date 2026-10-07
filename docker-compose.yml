@@ -5,6 +5,12 @@ services:
   emqx:
     image: emqx/emqx:5.8
     container_name: sanctuaire-emqx
+    environment:
+      # une session persistante survit un jour à l'arrêt de son service au lieu de 2 h
+      EMQX_MQTT__SESSION_EXPIRY_INTERVAL: 24h
+      # 50 000 messages en attente par session au lieu de 1 000
+      # avec 50 capteurs qui publient toutes les 5 min ça couvre plus de 3 jours
+      EMQX_MQTT__MAX_MQUEUE_LEN: 50000
     ports:
       - "1883:1883"   # MQTT
       - "18083:18083" # dashboard
