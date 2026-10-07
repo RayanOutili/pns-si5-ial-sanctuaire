@@ -30,7 +30,7 @@ describe('MqttService', () => {
 
   beforeEach(() => {
     service = new MqttService(new ConfigService(configuration()));
-    service.onModuleInit();
+    service.start();
   });
 
   it('acquitte le message une fois traité', async () => {

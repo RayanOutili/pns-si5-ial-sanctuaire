@@ -26,7 +26,11 @@ export class MqttService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     this.openPublisher();
-    this.open();
+  }
+
+  // on n'ouvre la connexion des capteurs qu'à la demande pour laisser l'annuaire se charger avant
+  start() {
+    if (!this.client) this.open();
   }
 
   subscribe(filter: string, handler: MessageHandler) {
