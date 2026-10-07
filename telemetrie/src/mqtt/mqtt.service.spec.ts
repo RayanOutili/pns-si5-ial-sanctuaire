@@ -1,7 +1,7 @@
 import { EventEmitter } from 'events';
 import { ConfigService } from '@nestjs/config';
 import configuration from '../config/configuration';
-import { MqttService } from './mqtt.service';
+import { MqttService, RETRY_DELAY_MS } from './mqtt.service';
 
 // faux client MQTT qui garde la fonction de traitement installée par le service
 class FakeClient extends EventEmitter {
@@ -46,5 +46,28 @@ describe('MqttService', () => {
 
     expect(await deliver('capteurs/sonde-bassin/t7')).toBe(false);
     expect(fakeClient.end).toHaveBeenCalledWith(true, expect.any(Function));
+    expect(service.isPaused()).toBe(true);
+  });
+
+  it('ne reprend qu\'une fois la condition de reprise vraie', async () => {
+    let storeIsBack = false;
+    service.resumeWhen(async () => storeIsBack);
+    service.subscribe('capteurs/#', async () => {
+      throw new Error('base indisponible');
+    });
+    await deliver('capteurs/sonde-bassin/t7');
+    const brokenClient = fakeClient;
+
+    jest.useFakeTimers();
+    brokenClient.end.mock.calls[0][1]();
+    await jest.advanceTimersByTimeAsync(RETRY_DELAY_MS);
+    expect(service.isPaused()).toBe(true);
+    expect(fakeClient).toBe(brokenClient);
+
+    storeIsBack = true;
+    await jest.advanceTimersByTimeAsync(RETRY_DELAY_MS);
+    expect(service.isPaused()).toBe(false);
+    expect(fakeClient).not.toBe(brokenClient);
+    jest.useRealTimers();
   });
 });

@@ -21,6 +21,8 @@ export class MqttService implements OnModuleInit, OnModuleDestroy {
   private client?: MqttClient;
   private publisher?: MqttClient;
   private stopping = false;
+  private paused = false;
+  private canResume: () => Promise<boolean> = async () => true;
 
   constructor(private readonly config: ConfigService) {}
 
@@ -31,6 +33,15 @@ export class MqttService implements OnModuleInit, OnModuleDestroy {
   // on n'ouvre la connexion des capteurs qu'à la demande pour laisser l'annuaire se charger avant
   start() {
     if (!this.client) this.open();
+  }
+
+  // après un échec on ne reprend la consommation que quand cette condition est vraie
+  resumeWhen(condition: () => Promise<boolean>) {
+    this.canResume = condition;
+  }
+
+  isPaused(): boolean {
+    return this.paused;
   }
 
   subscribe(filter: string, handler: MessageHandler) {
@@ -99,9 +110,22 @@ export class MqttService implements OnModuleInit, OnModuleDestroy {
   // on coupe sans acquitter donc EMQX nous redonnera le message à la reconnexion
   private recoverFrom(client: MqttClient, topic: string, error: Error) {
     this.logger.error(`Échec du traitement du message ${topic}, il sera rejoué : ${error.message}`);
-    client.end(true, () => {
-      if (!this.stopping) setTimeout(() => this.open(), RETRY_DELAY_MS);
-    });
+    this.paused = true;
+    client.end(true, () => this.retryLater());
+  }
+
+  private retryLater() {
+    if (this.stopping) return;
+    setTimeout(() => {
+      void this.canResume()
+        .catch(() => false)
+        .then((ok) => {
+          if (!ok) return this.retryLater();
+          this.paused = false;
+          this.logger.log('Reprise de la consommation des messages');
+          this.open();
+        });
+    }, RETRY_DELAY_MS);
   }
 
   private async dispatch(topic: string, payload: Buffer) {

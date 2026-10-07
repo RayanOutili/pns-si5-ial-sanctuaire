@@ -29,6 +29,8 @@ export class IngestionService implements OnModuleInit {
     this.mqtt.subscribe(SENSOR_TOPICS, async (topic, payload) => {
       await this.handle(topic, payload);
     });
+    // si la base des mesures tombe on attend qu'elle revienne avant de reprendre
+    this.mqtt.resumeWhen(() => this.store.isAvailable());
     // on attend l'annuaire car EMQX livre les mesures mises de côté dès la reconnexion
     // sinon elles seraient rejetées comme venant d'un capteur inconnu
     void this.directory.ready().then(() => this.mqtt.start());
