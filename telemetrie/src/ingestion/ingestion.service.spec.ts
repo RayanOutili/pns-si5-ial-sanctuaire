@@ -82,4 +82,16 @@ describe('IngestionService', () => {
 
     expect(measurement).toBeUndefined();
   });
+
+  it('laisse remonter un échec d\'enregistrement pour que le message ne soit pas acquitté', async () => {
+    store.save.mockRejectedValueOnce(new Error('base indisponible'));
+
+    await expect(
+      service.handle(
+        'capteurs/sonde-bassin/t7',
+        message({ dev: 't7', v: 2150, u: 'cC', ts: 1759528800 }),
+      ),
+    ).rejects.toThrow('base indisponible');
+    expect(publisher.publish).not.toHaveBeenCalled();
+  });
 });
