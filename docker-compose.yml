@@ -112,7 +112,9 @@ services:
 
   # Backend (Spring Boot), joignable uniquement à travers Traefik
   backend:
-    build: ./backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     container_name: sanctuaire-backend
     environment:
       BUSINESS_DB_HOST: business-db

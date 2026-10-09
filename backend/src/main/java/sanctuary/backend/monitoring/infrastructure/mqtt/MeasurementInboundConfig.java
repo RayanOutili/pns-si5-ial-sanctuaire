@@ -1,0 +1,42 @@
+package sanctuary.backend.monitoring.infrastructure.mqtt;
+
+import org.eclipse.paho.client.mqttv3.MqttConnectOptions;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.integration.channel.DirectChannel;
+import org.springframework.integration.core.MessageProducer;
+import org.springframework.integration.mqtt.core.DefaultMqttPahoClientFactory;
+import org.springframework.integration.mqtt.inbound.MqttPahoMessageDrivenChannelAdapter;
+import org.springframework.messaging.MessageChannel;
+
+/**
+ * on s'abonne à evenements/mesures avec une session persistante
+ * si le backend est arrêté EMQX garde les mesures et les redonne au redémarrage
+ */
+@Configuration
+class MeasurementInboundConfig {
+
+    static final String MEASUREMENTS_TOPIC = "evenements/mesures";
+
+    @Bean
+    MessageChannel measurementsIn() {
+        return new DirectChannel();
+    }
+
+    @Bean
+    MessageProducer measurementsInbound(@Value("${mqtt.url}") String url) {
+        MqttConnectOptions options = new MqttConnectOptions();
+        options.setServerURIs(new String[] {url});
+        options.setAutomaticReconnect(true);
+        options.setCleanSession(false);
+        DefaultMqttPahoClientFactory factory = new DefaultMqttPahoClientFactory();
+        factory.setConnectionOptions(options);
+
+        MqttPahoMessageDrivenChannelAdapter adapter = new MqttPahoMessageDrivenChannelAdapter(
+                "sanctuary-backend-monitoring", factory, MEASUREMENTS_TOPIC);
+        adapter.setQos(1);
+        adapter.setOutputChannelName("measurementsIn");
+        return adapter;
+    }
+}
