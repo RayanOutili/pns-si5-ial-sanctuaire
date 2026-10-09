@@ -14,18 +14,21 @@ export function checkConsistency(measurement: Measurement, now: Date = new Date(
   const { quantity, value, recordedAt } = measurement;
 
   if (!Number.isFinite(value)) {
-    throw new RejectedMessageError('valeur non numérique');
+    throw new RejectedMessageError('valeur non numérique', 'inconsistent');
   }
 
   const { min, max } = BOUNDS[quantity];
   if (value < min || value > max) {
-    throw new RejectedMessageError(`${value} hors des bornes de ${quantity} (${min} à ${max})`);
+    throw new RejectedMessageError(
+      `${value} hors des bornes de ${quantity} (${min} à ${max})`,
+      'inconsistent',
+    );
   }
 
   if (Number.isNaN(recordedAt.getTime())) {
-    throw new RejectedMessageError('date de mesure invalide');
+    throw new RejectedMessageError('date de mesure invalide', 'inconsistent');
   }
   if (recordedAt.getTime() - now.getTime() > MAX_CLOCK_DRIFT_MS) {
-    throw new RejectedMessageError('date de mesure dans le futur');
+    throw new RejectedMessageError('date de mesure dans le futur', 'inconsistent');
   }
 }

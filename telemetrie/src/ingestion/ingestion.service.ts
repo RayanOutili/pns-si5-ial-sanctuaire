@@ -4,6 +4,7 @@ import { measurementMessage } from '../publishing/measurement-message';
 import { OutboxRelay } from '../publishing/outbox-relay.service';
 import { SensorDirectory } from '../registry/sensor-directory.service';
 import { MeasurementStore } from '../storage/measurement-store.service';
+import { RejectedMessageStore } from '../storage/rejected-message-store.service';
 import { checkConsistency } from './consistency/consistency-checker';
 import { AttributedMeasurement, Measurement } from './measurement';
 import { RejectedMessageError } from './rejected-message.error';
@@ -23,6 +24,7 @@ export class IngestionService implements OnModuleInit {
     private readonly store: MeasurementStore,
     private readonly directory: SensorDirectory,
     private readonly relay: OutboxRelay,
+    private readonly rejects: RejectedMessageStore,
   ) {}
 
   onModuleInit() {
@@ -55,6 +57,8 @@ export class IngestionService implements OnModuleInit {
     } catch (error) {
       if (!(error instanceof RejectedMessageError)) throw error;
       this.logger.warn(`Message rejeté sur ${topic} : ${error.message}`);
+      // on garde le message brut et la raison pour pouvoir comprendre plus tard
+      await this.rejects.save({ topic, payload, reason: error.message, kind: error.kind });
       return undefined;
     }
 
@@ -71,11 +75,15 @@ export class IngestionService implements OnModuleInit {
   private attribute(measurement: Measurement): AttributedMeasurement {
     const association = this.directory.find(measurement.deviceId);
     if (!association) {
-      throw new RejectedMessageError(`capteur ${measurement.deviceId} inconnu du registre`);
+      throw new RejectedMessageError(
+        `capteur ${measurement.deviceId} inconnu du registre`,
+        'unknown_sensor',
+      );
     }
     if (association.quantity !== measurement.quantity) {
       throw new RejectedMessageError(
         `le capteur ${measurement.deviceId} est déclaré pour ${association.quantity}, pas pour ${measurement.quantity}`,
+        'unknown_sensor',
       );
     }
     return { ...measurement, subject: association.subject };
