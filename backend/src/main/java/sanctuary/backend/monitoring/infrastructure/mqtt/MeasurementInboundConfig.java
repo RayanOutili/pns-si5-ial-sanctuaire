@@ -18,6 +18,8 @@ import org.springframework.messaging.MessageChannel;
 class MeasurementInboundConfig {
 
     static final String MEASUREMENTS_TOPIC = "evenements/mesures";
+    // valeurs hors de ce que le capteur sait mesurer qui demandent d'aller voir sur place
+    static final String SUSPECTS_TOPIC = "evenements/mesures-suspectes";
 
     @Bean
     MessageChannel measurementsIn() {
@@ -34,8 +36,8 @@ class MeasurementInboundConfig {
         factory.setConnectionOptions(options);
 
         MqttPahoMessageDrivenChannelAdapter adapter = new MqttPahoMessageDrivenChannelAdapter(
-                "sanctuary-backend-monitoring", factory, MEASUREMENTS_TOPIC);
-        adapter.setQos(1);
+                "sanctuary-backend-monitoring", factory, MEASUREMENTS_TOPIC, SUSPECTS_TOPIC);
+        adapter.setQos(1, 1);
         adapter.setOutputChannelName("measurementsIn");
         return adapter;
     }

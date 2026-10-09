@@ -13,31 +13,40 @@ import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.integration.annotation.ServiceActivator;
+import org.springframework.integration.mqtt.support.MqttHeaders;
+import org.springframework.messaging.handler.annotation.Header;
+import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.stereotype.Component;
 import sanctuary.backend.monitoring.application.EvaluateMeasurement;
+import sanctuary.backend.monitoring.application.ReportSuspectMeasurement;
 import sanctuary.backend.monitoring.domain.Measurement;
 import sanctuary.backend.monitoring.domain.Subject;
 
-/** vérifie chaque message contre le contrat puis lance le cas d'usage */
+/** vérifie chaque message contre son contrat puis lance le cas d'usage qui correspond à son topic */
 @Component
 class MeasurementMessageHandler {
 
     private static final Logger log = LoggerFactory.getLogger(MeasurementMessageHandler.class);
 
     private final EvaluateMeasurement evaluateMeasurement;
+    private final ReportSuspectMeasurement reportSuspectMeasurement;
     private final ObjectMapper json;
     private final JsonSchema contract;
+    private final JsonSchema suspectContract;
 
-    MeasurementMessageHandler(EvaluateMeasurement evaluateMeasurement, ObjectMapper json) throws IOException {
+    MeasurementMessageHandler(EvaluateMeasurement evaluateMeasurement,
+                              ReportSuspectMeasurement reportSuspectMeasurement, ObjectMapper json)
+            throws IOException {
         this.evaluateMeasurement = evaluateMeasurement;
+        this.reportSuspectMeasurement = reportSuspectMeasurement;
         this.json = json;
-        try (InputStream in = getClass().getResourceAsStream("/contrats/mesure.schema.json")) {
-            this.contract = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V7).getSchema(in);
-        }
+        this.contract = loadContract("mesure.schema.json");
+        this.suspectContract = loadContract("mesure-suspecte.schema.json");
     }
 
     @ServiceActivator(inputChannel = "measurementsIn")
-    public void handle(String payload) {
+    public void handle(@Payload String payload, @Header(MqttHeaders.RECEIVED_TOPIC) String topic) {
+        boolean suspect = MeasurementInboundConfig.SUSPECTS_TOPIC.equals(topic);
         JsonNode message;
         try {
             message = json.readTree(payload);
@@ -46,13 +55,23 @@ class MeasurementMessageHandler {
             return;
         }
 
-        Set<ValidationMessage> errors = contract.validate(message);
+        Set<ValidationMessage> errors = (suspect ? suspectContract : contract).validate(message);
         if (!errors.isEmpty()) {
             log.warn("Mesure ignorée, contrat non respecté : {}", errors);
             return;
         }
 
-        evaluateMeasurement.handle(toMeasurement(message));
+        if (suspect) {
+            reportSuspectMeasurement.handle(toMeasurement(message), message.get("reason").asText());
+        } else {
+            evaluateMeasurement.handle(toMeasurement(message));
+        }
+    }
+
+    private static JsonSchema loadContract(String file) throws IOException {
+        try (InputStream in = MeasurementMessageHandler.class.getResourceAsStream("/contrats/" + file)) {
+            return JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V7).getSchema(in);
+        }
     }
 
     static Measurement toMeasurement(JsonNode message) {

@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Repository;
 import sanctuary.backend.monitoring.domain.Alert;
+import sanctuary.backend.monitoring.domain.AlertKind;
 import sanctuary.backend.monitoring.domain.AlertRepository;
 import sanctuary.backend.monitoring.domain.AlertStatus;
 import sanctuary.backend.monitoring.domain.Subject;
@@ -20,9 +21,9 @@ class JpaAlertRepository implements AlertRepository {
     }
 
     @Override
-    public Optional<Alert> findActive(Subject subject, String quantity) {
-        return jpa.findBySubjectTypeAndSubjectIdAndQuantityAndStatusIn(subject.type(), subject.id(), quantity,
-                        EnumSet.of(AlertStatus.OPEN, AlertStatus.ACKNOWLEDGED))
+    public Optional<Alert> findActive(Subject subject, String quantity, AlertKind kind) {
+        return jpa.findBySubjectTypeAndSubjectIdAndQuantityAndKindAndStatusIn(subject.type(), subject.id(),
+                        quantity, kind, EnumSet.of(AlertStatus.OPEN, AlertStatus.ACKNOWLEDGED))
                 .map(AlertEntity::toDomain);
     }
 

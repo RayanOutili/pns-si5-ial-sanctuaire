@@ -28,13 +28,13 @@ class AlertController {
         return alerts.findAllOrderedByMostRecent().stream().map(AlertView::of).toList();
     }
 
-    record AlertView(UUID id, SubjectView subject, String quantity, double value, String unit, String reason,
-                     String status, Instant raisedAt, Instant resolvedAt) {
+    record AlertView(UUID id, SubjectView subject, String quantity, String kind, double value, String unit,
+                     String reason, String status, Instant raisedAt, Instant resolvedAt) {
 
         static AlertView of(Alert alert) {
             return new AlertView(alert.id(), new SubjectView(alert.subject().type(), alert.subject().id()),
-                    alert.quantity(), alert.value(), alert.unit(), alert.reason(), alert.status().name(),
-                    alert.raisedAt(), alert.resolvedAt());
+                    alert.quantity(), alert.kind().name(), alert.value(), alert.unit(), alert.reason(),
+                    alert.status().name(), alert.raisedAt(), alert.resolvedAt());
         }
     }
 

@@ -7,6 +7,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import sanctuary.backend.monitoring.domain.Alert;
+import sanctuary.backend.monitoring.domain.AlertKind;
 import sanctuary.backend.monitoring.domain.AlertRaised;
 import sanctuary.backend.monitoring.domain.AlertRepository;
 import sanctuary.backend.monitoring.domain.Evaluation;
@@ -40,7 +41,8 @@ public class EvaluateMeasurement {
             return;
         }
 
-        Optional<Alert> activeAlert = alerts.findActive(measurement.subject(), measurement.quantity());
+        Optional<Alert> activeAlert = alerts.findActive(measurement.subject(), measurement.quantity(),
+                AlertKind.OUT_OF_NORMAL_RANGE);
         switch (evaluator.evaluate(profile.get(), measurement, activeAlert)) {
             case Evaluation.RaiseAlert(Alert alert) -> {
                 alerts.save(alert);

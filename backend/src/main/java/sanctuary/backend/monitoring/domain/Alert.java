@@ -10,6 +10,7 @@ public class Alert {
     private final UUID id;
     private final Subject subject;
     private final String quantity;
+    private final AlertKind kind;
     private final double value;
     private final String unit;
     private final String reason;
@@ -17,11 +18,12 @@ public class Alert {
     private AlertStatus status;
     private Instant resolvedAt;
 
-    public Alert(UUID id, Subject subject, String quantity, double value, String unit, String reason,
-                 Instant raisedAt, AlertStatus status, Instant resolvedAt) {
+    public Alert(UUID id, Subject subject, String quantity, AlertKind kind, double value, String unit,
+                 String reason, Instant raisedAt, AlertStatus status, Instant resolvedAt) {
         this.id = Objects.requireNonNull(id);
         this.subject = Objects.requireNonNull(subject);
         this.quantity = Objects.requireNonNull(quantity);
+        this.kind = Objects.requireNonNull(kind);
         this.value = value;
         this.unit = Objects.requireNonNull(unit);
         this.reason = Objects.requireNonNull(reason);
@@ -33,8 +35,15 @@ public class Alert {
     // une mesure sort de sa plage normale donc on ouvre une alerte
     public static Alert raise(Measurement measurement, NormalRange range) {
         return new Alert(UUID.randomUUID(), measurement.subject(), measurement.quantity(),
-                measurement.value(), measurement.unit(),
+                AlertKind.OUT_OF_NORMAL_RANGE, measurement.value(), measurement.unit(),
                 range.describeOutOfRange(measurement.value(), measurement.unit()),
+                measurement.recordedAt(), AlertStatus.OPEN, null);
+    }
+
+    // une valeur hors de ce que le capteur sait mesurer peut être une panne ou une vraie urgence
+    public static Alert onSiteCheck(Measurement measurement, String reason) {
+        return new Alert(UUID.randomUUID(), measurement.subject(), measurement.quantity(),
+                AlertKind.ON_SITE_CHECK, measurement.value(), measurement.unit(), reason,
                 measurement.recordedAt(), AlertStatus.OPEN, null);
     }
 
@@ -69,6 +78,10 @@ public class Alert {
 
     public String quantity() {
         return quantity;
+    }
+
+    public AlertKind kind() {
+        return kind;
     }
 
     public double value() {

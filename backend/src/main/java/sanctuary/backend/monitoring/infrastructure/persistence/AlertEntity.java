@@ -9,6 +9,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 import sanctuary.backend.monitoring.domain.Alert;
+import sanctuary.backend.monitoring.domain.AlertKind;
 import sanctuary.backend.monitoring.domain.AlertStatus;
 import sanctuary.backend.monitoring.domain.Subject;
 
@@ -27,6 +28,9 @@ class AlertEntity {
     private String subjectId;
 
     private String quantity;
+
+    @Enumerated(EnumType.STRING)
+    private AlertKind kind;
 
     private double value;
 
@@ -53,6 +57,7 @@ class AlertEntity {
         entity.subjectType = alert.subject().type();
         entity.subjectId = alert.subject().id();
         entity.quantity = alert.quantity();
+        entity.kind = alert.kind();
         entity.value = alert.value();
         entity.unit = alert.unit();
         entity.reason = alert.reason();
@@ -63,7 +68,7 @@ class AlertEntity {
     }
 
     Alert toDomain() {
-        return new Alert(id, new Subject(subjectType, subjectId), quantity, value, unit, reason, raisedAt,
-                status, resolvedAt);
+        return new Alert(id, new Subject(subjectType, subjectId), quantity, kind, value, unit, reason,
+                raisedAt, status, resolvedAt);
     }
 }
