@@ -19,7 +19,10 @@ describe('IngestionService', () => {
     ),
   };
   const relay = { kick: jest.fn().mockResolvedValue(undefined) };
-  const rejects = { save: jest.fn().mockResolvedValue(undefined) };
+  const rejects = {
+    save: jest.fn().mockResolvedValue(undefined),
+    saveWithMessage: jest.fn().mockResolvedValue(undefined),
+  };
   const service = new IngestionService(
     { subscribe: jest.fn() } as unknown as MqttService,
     store as unknown as MeasurementStore,
@@ -33,6 +36,7 @@ describe('IngestionService', () => {
     store.save.mockClear();
     relay.kick.mockClear();
     rejects.save.mockClear();
+    rejects.saveWithMessage.mockClear();
   });
 
   it('enregistre la mesure rattachée à son sujet avec son message pour le backend', async () => {
@@ -64,15 +68,29 @@ describe('IngestionService', () => {
     );
   });
 
-  it('rejette une valeur incohérente sans l\'enregistrer', async () => {
+  it('enregistre une valeur très éloignée de la normale si le capteur sait la mesurer', async () => {
     const measurement = await service.handle(
       'capteurs/sonde-bassin/t7',
       message({ dev: 't7', v: 8700, u: 'cC', ts: 1759528800 }),
     );
 
+    expect(measurement?.value).toBe(87);
+    expect(store.save).toHaveBeenCalled();
+  });
+
+  it('publie comme suspecte une valeur hors de la plage du capteur sans l\'enregistrer', async () => {
+    const measurement = await service.handle(
+      'capteurs/sonde-bassin/t7',
+      message({ dev: 't7', v: 15000, u: 'cC', ts: 1759528800 }),
+    );
+
     expect(measurement).toBeUndefined();
     expect(store.save).not.toHaveBeenCalled();
-    expect(rejects.save).toHaveBeenCalledWith(expect.objectContaining({ kind: 'inconsistent' }));
+    expect(rejects.saveWithMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'out_of_sensor_range' }),
+      expect.objectContaining({ topic: 'evenements/mesures-suspectes' }),
+    );
+    expect(relay.kick).toHaveBeenCalled();
   });
 
   it('rejette un type de capteur inconnu', async () => {

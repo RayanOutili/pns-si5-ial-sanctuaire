@@ -4,7 +4,12 @@ import { RejectedMessageStore } from '../storage/rejected-message-store.service'
 
 export const DEFAULT_LIMIT = 50;
 export const MAX_LIMIT = 500;
-const KINDS: RejectionKind[] = ['unreadable', 'unknown_sensor', 'inconsistent'];
+const KINDS: RejectionKind[] = [
+  'unreadable',
+  'unknown_sensor',
+  'inconsistent',
+  'out_of_sensor_range',
+];
 
 /**
  * les derniers messages rejetés pour comprendre un capteur qui se tait ou qui dérive

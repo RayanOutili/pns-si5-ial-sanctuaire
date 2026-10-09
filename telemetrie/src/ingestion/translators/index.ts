@@ -2,16 +2,35 @@ import { Measurement } from '../measurement';
 import { RejectedMessageError } from '../rejected-message.error';
 import { translatePoolProbe } from './pool-probe.translator';
 
+// ce que le capteur sait mesurer d'après la fiche du fabricant
+export interface MeasuringRange {
+  min: number;
+  max: number;
+}
+
+interface SensorModel {
+  translate: (payload: unknown) => Measurement;
+  range: MeasuringRange;
+}
+
 // Un traducteur par type de capteur, repéré par le 2e niveau du topic :
 // capteurs/<type>/<deviceId>
-const translators: Record<string, (payload: unknown) => Measurement> = {
-  'sonde-bassin': translatePoolProbe,
+const models: Record<string, SensorModel> = {
+  'sonde-bassin': { translate: translatePoolProbe, range: { min: -20, max: 100 } },
 };
 
-export function translate(sensorType: string, payload: unknown): Measurement {
-  const translator = translators[sensorType];
-  if (!translator) {
+function model(sensorType: string): SensorModel {
+  const found = models[sensorType];
+  if (!found) {
     throw new RejectedMessageError(`type de capteur inconnu : ${sensorType}`);
   }
-  return translator(payload);
+  return found;
+}
+
+export function translate(sensorType: string, payload: unknown): Measurement {
+  return model(sensorType).translate(payload);
+}
+
+export function measuringRange(sensorType: string): MeasuringRange {
+  return model(sensorType).range;
 }

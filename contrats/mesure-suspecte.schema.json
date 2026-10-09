@@ -1,0 +1,34 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:sanctuaire:contrat:mesure-suspecte",
+  "title": "Mesure suspecte",
+  "description": "Publiée par la télémétrie sur evenements/mesures-suspectes (QoS 1) quand une valeur sort de la plage de mesure du capteur. Elle n'est pas gardée comme mesure, mais le backend ouvre une alerte pour qu'on aille vérifier sur place : capteur en panne ou situation grave.",
+  "type": "object",
+  "required": ["subject", "quantity", "value", "unit", "recordedAt", "deviceId", "reason"],
+  "additionalProperties": false,
+  "properties": {
+    "subject": {
+      "type": "object",
+      "required": ["type", "id"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "type": "string", "enum": ["enclosure", "animal"] },
+        "id": { "type": "string", "minLength": 1 }
+      }
+    },
+    "quantity": { "type": "string", "enum": ["water_temperature"] },
+    "value": { "type": "number" },
+    "unit": { "type": "string", "minLength": 1 },
+    "recordedAt": {
+      "type": "string",
+      "description": "Date de la mesure au format ISO 8601, en UTC",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+    },
+    "deviceId": { "type": "string", "minLength": 1 },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Pourquoi la valeur est suspecte, lisible par l'équipe"
+    }
+  }
+}

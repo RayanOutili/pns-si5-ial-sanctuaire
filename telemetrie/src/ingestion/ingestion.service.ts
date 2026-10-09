@@ -2,13 +2,14 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { MqttService } from '../mqtt/mqtt.service';
 import { measurementMessage } from '../publishing/measurement-message';
 import { OutboxRelay } from '../publishing/outbox-relay.service';
+import { suspectMessage } from '../publishing/suspect-message';
 import { SensorDirectory } from '../registry/sensor-directory.service';
 import { MeasurementStore } from '../storage/measurement-store.service';
 import { RejectedMessageStore } from '../storage/rejected-message-store.service';
-import { checkConsistency } from './consistency/consistency-checker';
+import { checkConsistency, checkSensorRange } from './consistency/consistency-checker';
 import { AttributedMeasurement, Measurement } from './measurement';
 import { RejectedMessageError } from './rejected-message.error';
-import { translate } from './translators';
+import { measuringRange, translate } from './translators';
 
 // pas d'abonnement partagé car EMQX jette un message pas encore acquitté quand la seule
 // instance du groupe s'arrête alors qu'il le garde pour un abonnement simple
@@ -43,9 +44,9 @@ export class IngestionService implements OnModuleInit {
   // puis republication de la mesure propre pour le backend.
   // Renvoie la mesure enregistrée, ou undefined si le message est rejeté.
   async handle(topic: string, payload: Buffer): Promise<AttributedMeasurement | undefined> {
+    const [, sensorType, deviceId] = topic.split('/');
     let measurement: AttributedMeasurement;
     try {
-      const [, sensorType, deviceId] = topic.split('/');
       const translated = translate(sensorType, this.parse(payload));
       if (translated.deviceId !== deviceId) {
         throw new RejectedMessageError(
@@ -59,6 +60,19 @@ export class IngestionService implements OnModuleInit {
       this.logger.warn(`Message rejeté sur ${topic} : ${error.message}`);
       // on garde le message brut et la raison pour pouvoir comprendre plus tard
       await this.rejects.save({ topic, payload, reason: error.message, kind: error.kind });
+      return undefined;
+    }
+
+    // une valeur que le capteur ne sait pas mesurer reste hors des courbes
+    // mais part au backend comme mesure suspecte car ce peut être une vraie urgence
+    const outOfRange = checkSensorRange(measurement, measuringRange(sensorType));
+    if (outOfRange) {
+      await this.rejects.saveWithMessage(
+        { topic, payload, reason: outOfRange, kind: 'out_of_sensor_range' },
+        suspectMessage(measurement, outOfRange),
+      );
+      void this.relay.kick();
+      this.logger.warn(`Mesure suspecte sur ${topic} : ${outOfRange}`);
       return undefined;
     }
 
