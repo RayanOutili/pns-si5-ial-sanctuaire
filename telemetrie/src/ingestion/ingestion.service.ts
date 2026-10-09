@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { MqttService } from '../mqtt/mqtt.service';
-import { MeasurementPublisher } from '../publishing/measurement-publisher.service';
+import { measurementMessage } from '../publishing/measurement-message';
+import { OutboxRelay } from '../publishing/outbox-relay.service';
 import { SensorDirectory } from '../registry/sensor-directory.service';
 import { MeasurementStore } from '../storage/measurement-store.service';
 import { checkConsistency } from './consistency/consistency-checker';
@@ -21,7 +22,7 @@ export class IngestionService implements OnModuleInit {
     private readonly mqtt: MqttService,
     private readonly store: MeasurementStore,
     private readonly directory: SensorDirectory,
-    private readonly publisher: MeasurementPublisher,
+    private readonly relay: OutboxRelay,
   ) {}
 
   onModuleInit() {
@@ -57,11 +58,11 @@ export class IngestionService implements OnModuleInit {
       return undefined;
     }
 
-    await this.store.save(measurement);
-    // Publiée seulement une fois enregistrée : le backend ne reçoit jamais une mesure perdue
-    await this.publisher.publish(measurement);
+    const saved = await this.store.save(measurement, measurementMessage(measurement));
+    // le relais publie tout de suite sans attendre sa prochaine passe
+    if (saved) void this.relay.kick();
     this.logger.log(
-      `Mesure enregistrée et republiée pour ${measurement.subject.type} ${measurement.subject.id} : ${measurement.value} ${measurement.unit}`,
+      `Mesure enregistrée pour ${measurement.subject.type} ${measurement.subject.id} : ${measurement.value} ${measurement.unit}`,
     );
     return measurement;
   }

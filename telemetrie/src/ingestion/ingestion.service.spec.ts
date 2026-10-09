@@ -1,11 +1,11 @@
 import { MqttService } from '../mqtt/mqtt.service';
-import { MeasurementPublisher } from '../publishing/measurement-publisher.service';
+import { OutboxRelay } from '../publishing/outbox-relay.service';
 import { SensorDirectory } from '../registry/sensor-directory.service';
 import { MeasurementStore } from '../storage/measurement-store.service';
 import { IngestionService } from './ingestion.service';
 
 describe('IngestionService', () => {
-  const store = { save: jest.fn().mockResolvedValue(undefined) };
+  const store = { save: jest.fn().mockResolvedValue(true) };
   const directory = {
     find: jest.fn((deviceId: string) =>
       deviceId === 't7'
@@ -17,21 +17,21 @@ describe('IngestionService', () => {
         : undefined,
     ),
   };
-  const publisher = { publish: jest.fn().mockResolvedValue(undefined) };
+  const relay = { kick: jest.fn().mockResolvedValue(undefined) };
   const service = new IngestionService(
     { subscribe: jest.fn() } as unknown as MqttService,
     store as unknown as MeasurementStore,
     directory as unknown as SensorDirectory,
-    publisher as unknown as MeasurementPublisher,
+    relay as unknown as OutboxRelay,
   );
   const message = (body: object) => Buffer.from(JSON.stringify(body));
 
   beforeEach(() => {
     store.save.mockClear();
-    publisher.publish.mockClear();
+    relay.kick.mockClear();
   });
 
-  it('enregistre puis republie la mesure rattachée à son sujet', async () => {
+  it('enregistre la mesure rattachée à son sujet avec son message pour le backend', async () => {
     const measurement = await service.handle(
       'capteurs/sonde-bassin/t7',
       message({ dev: 't7', v: 2150, u: 'cC', ts: 1759528800 }),
@@ -39,8 +39,11 @@ describe('IngestionService', () => {
 
     expect(measurement?.value).toBe(21.5);
     expect(measurement?.subject).toEqual({ type: 'enclosure', id: 'bassin-loutres' });
-    expect(store.save).toHaveBeenCalledWith(measurement);
-    expect(publisher.publish).toHaveBeenCalledWith(measurement);
+    expect(store.save).toHaveBeenCalledWith(measurement, {
+      topic: 'evenements/mesures',
+      payload: expect.stringContaining('bassin-loutres'),
+    });
+    expect(relay.kick).toHaveBeenCalled();
   });
 
   it('rejette la mesure d\'un capteur inconnu du registre', async () => {
@@ -51,7 +54,7 @@ describe('IngestionService', () => {
 
     expect(measurement).toBeUndefined();
     expect(store.save).not.toHaveBeenCalled();
-    expect(publisher.publish).not.toHaveBeenCalled();
+    expect(relay.kick).not.toHaveBeenCalled();
   });
 
   it('rejette une valeur incohérente sans l\'enregistrer', async () => {
@@ -92,6 +95,6 @@ describe('IngestionService', () => {
         message({ dev: 't7', v: 2150, u: 'cC', ts: 1759528800 }),
       ),
     ).rejects.toThrow('base indisponible');
-    expect(publisher.publish).not.toHaveBeenCalled();
+    expect(relay.kick).not.toHaveBeenCalled();
   });
 });

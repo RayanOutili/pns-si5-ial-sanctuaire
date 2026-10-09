@@ -1,8 +1,10 @@
 import { Module } from '@nestjs/common';
-import { MeasurementPublisher } from './measurement-publisher.service';
+import { StorageModule } from '../storage/storage.module';
+import { OutboxRelay } from './outbox-relay.service';
 
 @Module({
-  providers: [MeasurementPublisher],
-  exports: [MeasurementPublisher],
+  imports: [StorageModule],
+  providers: [OutboxRelay],
+  exports: [OutboxRelay],
 })
 export class PublishingModule {}
