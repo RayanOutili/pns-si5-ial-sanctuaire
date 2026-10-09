@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { MeasurementRecord } from './measurement-record.entity';
 import { MeasurementStore } from './measurement-store.service';
+import { MeasurementsTable1791122400000 } from './migrations/1791122400000-MeasurementsTable';
 
 @Module({
   imports: [
@@ -16,8 +17,10 @@ import { MeasurementStore } from './measurement-store.service';
         username: config.get<string>('database.user'),
         password: config.get<string>('database.password'),
         entities: [MeasurementRecord],
-        // Le schéma est géré par db/init.sql, jamais par TypeORM
         synchronize: false,
+        // le schéma évolue par migrations jouées au démarrage comme Flyway côté backend
+        migrations: [MeasurementsTable1791122400000],
+        migrationsRun: true,
       }),
     }),
     TypeOrmModule.forFeature([MeasurementRecord]),
