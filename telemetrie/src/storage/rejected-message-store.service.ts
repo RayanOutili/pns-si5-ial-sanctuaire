@@ -30,6 +30,15 @@ export class RejectedMessageStore {
       kind: rejection.kind,
     });
   }
+
+  // les plus récents d'abord avec un filtre facultatif sur le type de rejet
+  latest(limit: number, kind?: RejectionKind): Promise<RejectedMessage[]> {
+    return this.rejects.find({
+      where: kind ? { kind } : {},
+      order: { receivedAt: 'DESC', id: 'DESC' },
+      take: limit,
+    });
+  }
 }
 
 // on retire le caractère nul que PostgreSQL refuse dans un texte
