@@ -2,6 +2,7 @@ package sanctuary.backend.monitoring.api;
 
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -14,17 +15,20 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import sanctuary.backend.monitoring.application.HandleAlert;
+import sanctuary.backend.monitoring.application.ListAlerts;
 import sanctuary.backend.monitoring.domain.Alert;
 import sanctuary.backend.monitoring.domain.AlertRepository;
 import sanctuary.backend.monitoring.domain.Measurement;
 import sanctuary.backend.monitoring.domain.Subject;
+import sanctuary.backend.registry.application.RegistryDirectory;
 
 /** prise en charge et résolution par l'API avec un vrai cas d'usage et un dépôt simulé */
 class AlertControllerTest {
 
     private final AlertRepository alerts = mock(AlertRepository.class);
+    private final RegistryDirectory registry = mock(RegistryDirectory.class);
     private final MockMvc api = MockMvcBuilders
-            .standaloneSetup(new AlertController(alerts, new HandleAlert(alerts)))
+            .standaloneSetup(new AlertController(new ListAlerts(alerts, registry), new HandleAlert(alerts)))
             .setControllerAdvice(new MonitoringErrors())
             .build();
     private final Alert boiling = Alert.onSiteCheck(new Measurement(new Subject("enclosure", "bassin-loutres"),
@@ -72,5 +76,15 @@ class AlertControllerTest {
         api.perform(post("/api/alertes/" + boiling.id() + "/resolution")
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void answers400ForAnUnknownStatus() throws Exception {
+        api.perform(get("/api/alertes").param("statut", "PERDUE")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void answers404ForAnUnknownEnclosure() throws Exception {
+        api.perform(get("/api/alertes").param("enclos", "fantome")).andExpect(status().isNotFound());
     }
 }

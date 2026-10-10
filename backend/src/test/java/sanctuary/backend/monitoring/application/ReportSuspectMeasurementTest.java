@@ -6,12 +6,14 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import sanctuary.backend.monitoring.domain.Alert;
 import sanctuary.backend.monitoring.domain.AlertKind;
 import sanctuary.backend.monitoring.domain.AlertRaised;
 import sanctuary.backend.monitoring.domain.AlertRepository;
+import sanctuary.backend.monitoring.domain.AlertStatus;
 import sanctuary.backend.monitoring.domain.Measurement;
 import sanctuary.backend.monitoring.domain.NormalRange;
 import sanctuary.backend.monitoring.domain.Subject;
@@ -70,7 +72,7 @@ class ReportSuspectMeasurementTest {
         }
 
         @Override
-        public List<Alert> findAllOrderedByMostRecent() {
+        public List<Alert> findMatching(Set<Subject> subjects, Set<AlertStatus> statuses) {
             return saved;
         }
 
