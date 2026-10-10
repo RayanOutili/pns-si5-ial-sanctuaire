@@ -14,6 +14,8 @@ import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.event.TransactionalEventListener;
+import sanctuary.backend.registry.domain.SensorChanged;
 import sanctuary.backend.registry.infrastructure.SensorRepository;
 
 // Publie l'association de chaque capteur en message retenu : le broker garde le dernier
@@ -52,6 +54,13 @@ public class SensorAssociationPublisher {
         }
     }
 
+    // publiée après la validation de la transaction pour ne jamais annoncer un changement annulé
+    @TransactionalEventListener
+    public void on(SensorChanged event) {
+        pending.add(event.deviceId());
+        retryPending();
+    }
+
     public Set<String> pending() {
         return Set.copyOf(pending);
     }
@@ -60,8 +69,24 @@ public class SensorAssociationPublisher {
         return sensors.findById(deviceId)
                 .map(SensorAssociation::of)
                 .map(this::send)
-                // un capteur retiré entre temps n'a plus rien à publier
-                .orElse(true);
+                // un capteur retiré vide son message retenu pour que la télémétrie l'oublie
+                .orElseGet(() -> clear(deviceId));
+    }
+
+    private boolean clear(String deviceId) {
+        String topic = SensorAssociation.topicOf(deviceId);
+        try {
+            mqttOutbound.send(MessageBuilder.withPayload(new byte[0])
+                    .setHeader(MqttHeaders.TOPIC, topic)
+                    .setHeader(MqttHeaders.RETAINED, true)
+                    .setHeader(MqttHeaders.QOS, 1)
+                    .build());
+            log.info("Association retirée : capteur {}", deviceId);
+            return true;
+        } catch (RuntimeException e) {
+            log.warn("Retrait du capteur {} non publié, nouvel essai plus tard : {}", deviceId, e.getMessage());
+            return false;
+        }
     }
 
     private boolean send(SensorAssociation association) {

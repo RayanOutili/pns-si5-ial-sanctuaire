@@ -3,6 +3,7 @@ package sanctuary.backend.registry.api;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Set;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import sanctuary.backend.registry.domain.Sensor;
+import sanctuary.backend.registry.domain.SensorChanged;
 import sanctuary.backend.registry.infrastructure.AnimalRepository;
 import sanctuary.backend.registry.infrastructure.EnclosureRepository;
 import sanctuary.backend.registry.infrastructure.SensorRepository;
@@ -32,11 +34,14 @@ class SensorController {
     private final SensorRepository sensors;
     private final EnclosureRepository enclosures;
     private final AnimalRepository animals;
+    private final ApplicationEventPublisher events;
 
-    SensorController(SensorRepository sensors, EnclosureRepository enclosures, AnimalRepository animals) {
+    SensorController(SensorRepository sensors, EnclosureRepository enclosures, AnimalRepository animals,
+                     ApplicationEventPublisher events) {
         this.sensors = sensors;
         this.enclosures = enclosures;
         this.animals = animals;
+        this.events = events;
     }
 
     @GetMapping
@@ -52,8 +57,10 @@ class SensorController {
             throw new IllegalStateException("le capteur " + request.deviceId() + " est déjà installé");
         }
         checkSubject(request.quantity(), request.subject());
-        return SensorView.of(sensors.save(new Sensor(request.deviceId(), request.quantity(),
-                request.subject().type(), request.subject().id())));
+        Sensor sensor = sensors.save(new Sensor(request.deviceId(), request.quantity(),
+                request.subject().type(), request.subject().id()));
+        events.publishEvent(new SensorChanged(sensor.getDeviceId()));
+        return SensorView.of(sensor);
     }
 
     @PutMapping("/{deviceId}")
@@ -63,6 +70,7 @@ class SensorController {
                 .orElseThrow(() -> new NoSuchElementException("capteur inconnu " + deviceId));
         checkSubject(request.quantity(), request.subject());
         sensor.attachTo(request.quantity(), request.subject().type(), request.subject().id());
+        events.publishEvent(new SensorChanged(deviceId));
         return SensorView.of(sensors.save(sensor));
     }
 
@@ -73,6 +81,7 @@ class SensorController {
         Sensor sensor = sensors.findById(deviceId)
                 .orElseThrow(() -> new NoSuchElementException("capteur inconnu " + deviceId));
         sensors.delete(sensor);
+        events.publishEvent(new SensorChanged(deviceId));
     }
 
     // le sujet mesuré doit exister dans le Registre
