@@ -16,9 +16,10 @@ services:
       EMQX_RETAINER__BACKEND__STORAGE_TYPE: disc
     volumes:
       - emqx-data:/opt/emqx/data
-      # comptes des capteurs et des services importés au démarrage
+      # comptes des capteurs et des services et droits de chacun sur les topics
       - ./emqx/base.hocon:/opt/emqx/etc/base.hocon:ro
       - ./emqx/utilisateurs.csv:/opt/emqx/etc/utilisateurs.csv:ro
+      - ./emqx/droits.conf:/opt/emqx/etc/droits.conf:ro
     ports:
       - "1883:1883"   # MQTT
       - "18083:18083" # dashboard

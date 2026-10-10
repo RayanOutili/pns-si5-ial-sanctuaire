@@ -17,3 +17,16 @@ authentication = [
     bootstrap_type = plain
   }
 ]
+
+## chaque compte n'a accès qu'aux topics de son rôle et tout le reste est refusé
+authorization {
+  no_match = deny
+  deny_action = ignore
+  sources = [
+    {
+      type = file
+      enable = true
+      path = "${EMQX_ETC_DIR}/droits.conf"
+    }
+  ]
+}
