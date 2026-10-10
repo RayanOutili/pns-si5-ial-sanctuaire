@@ -52,19 +52,19 @@ services:
       retries: 6
     restart: unless-stopped
 
-  # Base métier du backend (un schéma par module) et comptes utilisateurs
-  business-db:
+  # base du backend avec un schéma par module et les comptes utilisateurs
+  backend-db:
     image: postgres:17
-    container_name: sanctuaire-business-db
+    container_name: sanctuaire-backend-db
     environment:
-      POSTGRES_DB: ${BUSINESS_DB_NAME:-sanctuary}
-      POSTGRES_USER: ${BUSINESS_DB_USER:-backend}
-      POSTGRES_PASSWORD: ${BUSINESS_DB_PASSWORD:-backend}
+      POSTGRES_DB: ${BACKEND_DB_NAME:-sanctuary}
+      POSTGRES_USER: ${BACKEND_DB_USER:-backend}
+      POSTGRES_PASSWORD: ${BACKEND_DB_PASSWORD:-backend}
     ports:
       # joignable seulement depuis la machine pour le développement
       - "127.0.0.1:5432:5432"
     volumes:
-      - business-data:/var/lib/postgresql/data
+      - backend-data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
@@ -124,16 +124,16 @@ services:
       dockerfile: backend/Dockerfile
     container_name: sanctuaire-backend
     environment:
-      BUSINESS_DB_HOST: business-db
-      BUSINESS_DB_PORT: 5432
-      BUSINESS_DB_NAME: ${BUSINESS_DB_NAME:-sanctuary}
-      BUSINESS_DB_USER: ${BUSINESS_DB_USER:-backend}
-      BUSINESS_DB_PASSWORD: ${BUSINESS_DB_PASSWORD:-backend}
+      BACKEND_DB_HOST: backend-db
+      BACKEND_DB_PORT: 5432
+      BACKEND_DB_NAME: ${BACKEND_DB_NAME:-sanctuary}
+      BACKEND_DB_USER: ${BACKEND_DB_USER:-backend}
+      BACKEND_DB_PASSWORD: ${BACKEND_DB_PASSWORD:-backend}
       MQTT_URL: tcp://emqx:1883
       MQTT_USERNAME: ${MQTT_BACKEND_USER:-backend}
       MQTT_PASSWORD: ${MQTT_BACKEND_PASSWORD:-backend-demo}
     depends_on:
-      business-db:
+      backend-db:
         condition: service_healthy
       emqx:
         condition: service_healthy
@@ -146,4 +146,4 @@ services:
 volumes:
   emqx-data:
   measurements-data:
-  business-data:
+  backend-data:
