@@ -73,6 +73,8 @@ services:
     environment:
       PORT: 3000
       MQTT_URL: mqtt://emqx:1883
+      MQTT_USERNAME: ${MQTT_TELEMETRY_USER:-telemetry}
+      MQTT_PASSWORD: ${MQTT_TELEMETRY_PASSWORD:-telemetrie-demo}
       MEASUREMENTS_DB_HOST: measurements-db
       MEASUREMENTS_DB_PORT: 5432
       MEASUREMENTS_DB_NAME: ${MEASUREMENTS_DB_NAME:-measurements}
@@ -122,6 +124,8 @@ services:
       BUSINESS_DB_USER: ${BUSINESS_DB_USER:-backend}
       BUSINESS_DB_PASSWORD: ${BUSINESS_DB_PASSWORD:-backend}
       MQTT_URL: tcp://emqx:1883
+      MQTT_USERNAME: ${MQTT_BACKEND_USER:-backend}
+      MQTT_PASSWORD: ${MQTT_BACKEND_PASSWORD:-backend-demo}
     depends_on:
       business-db:
         condition: service_healthy

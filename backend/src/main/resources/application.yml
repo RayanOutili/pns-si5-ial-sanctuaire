@@ -13,6 +13,9 @@ spring:
 
 mqtt:
   url: ${MQTT_URL:tcp://localhost:1883}
+  # compte du backend sur le broker et vide tant que le broker accepte les connexions anonymes
+  username: ${MQTT_USERNAME:}
+  password: ${MQTT_PASSWORD:}
 
 # Santé exposée sur /api/sante, comme le ms télémétrie expose /sante
 management:

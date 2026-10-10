@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { connect, IClientPublishOptions, IPublishPacket, MqttClient } from 'mqtt';
+import { mqttCredentials } from './mqtt-credentials';
 import { topicMatches } from './topic-matches';
 
 export type MessageHandler = (topic: string, payload: Buffer) => void | Promise<void>;
@@ -68,6 +69,7 @@ export class MqttService implements OnModuleInit, OnModuleDestroy {
     const url = this.config.get<string>('mqtt.url', 'mqtt://localhost:1883');
     this.publisher = connect(url, {
       clientId: `telemetry-publisher-${Math.random().toString(16).slice(2, 10)}`,
+      ...mqttCredentials(this.config),
       protocolVersion: 5,
       reconnectPeriod: 2000,
     });
@@ -79,6 +81,7 @@ export class MqttService implements OnModuleInit, OnModuleDestroy {
     // session persistante donc EMQX met de côté les mesures qui arrivent pendant un arrêt
     const client = connect(url, {
       clientId: this.config.get<string>('mqtt.clientId', 'telemetry'),
+      ...mqttCredentials(this.config),
       clean: false,
       properties: {
         sessionExpiryInterval: this.config.get<number>('mqtt.sessionExpirySeconds', 86400),

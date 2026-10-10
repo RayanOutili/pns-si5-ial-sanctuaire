@@ -7,6 +7,7 @@
 //   node sonde-bassin.js --absurde    une seule valeur hors de ce que mesure la sonde (150 °C)
 //   node sonde-bassin.js --valeur 87  une seule valeur au choix en °C
 //   options : --device t7  --interval 5  (MQTT_URL pour changer de broker)
+//   variables MQTT_USERNAME et MQTT_PASSWORD pour changer de compte
 const mqtt = require('mqtt');
 
 const args = process.argv.slice(2);
@@ -31,7 +32,12 @@ const rawMessage = (celsius) =>
 // Température normale d'un bassin de loutres, entre 19 et 22 °C
 const normalTemperature = () => 19 + Math.random() * 3;
 
-const client = mqtt.connect(brokerUrl, { clientId: `simulateur-${deviceId}` });
+// chaque capteur a son propre compte sur le broker avec son identifiant comme nom
+const client = mqtt.connect(brokerUrl, {
+  clientId: `simulateur-${deviceId}`,
+  username: process.env.MQTT_USERNAME ?? deviceId,
+  password: process.env.MQTT_PASSWORD ?? `${deviceId}-demo`,
+});
 
 async function sendOnce(celsius) {
   await client.publishAsync(topic, rawMessage(celsius), { qos: 1 });

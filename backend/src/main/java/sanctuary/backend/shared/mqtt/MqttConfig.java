@@ -17,10 +17,17 @@ import org.springframework.messaging.MessageHandler;
 public class MqttConfig {
 
     @Bean
-    MqttPahoClientFactory mqttClientFactory(@Value("${mqtt.url}") String url) {
+    MqttCredentials mqttCredentials(@Value("${mqtt.username}") String username,
+                                    @Value("${mqtt.password}") String password) {
+        return new MqttCredentials(username, password);
+    }
+
+    @Bean
+    MqttPahoClientFactory mqttClientFactory(@Value("${mqtt.url}") String url, MqttCredentials credentials) {
         MqttConnectOptions options = new MqttConnectOptions();
         options.setServerURIs(new String[] {url});
         options.setAutomaticReconnect(true);
+        credentials.applyTo(options);
         DefaultMqttPahoClientFactory factory = new DefaultMqttPahoClientFactory();
         factory.setConnectionOptions(options);
         return factory;
