@@ -3,6 +3,7 @@ package sanctuary.backend.monitoring.infrastructure.persistence;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.stereotype.Repository;
 import sanctuary.backend.monitoring.domain.Alert;
 import sanctuary.backend.monitoring.domain.AlertKind;
@@ -25,6 +26,11 @@ class JpaAlertRepository implements AlertRepository {
         return jpa.findBySubjectTypeAndSubjectIdAndQuantityAndKindAndStatusIn(subject.type(), subject.id(),
                         quantity, kind, EnumSet.of(AlertStatus.OPEN, AlertStatus.ACKNOWLEDGED))
                 .map(AlertEntity::toDomain);
+    }
+
+    @Override
+    public Optional<Alert> findById(UUID id) {
+        return jpa.findById(id).map(AlertEntity::toDomain);
     }
 
     @Override

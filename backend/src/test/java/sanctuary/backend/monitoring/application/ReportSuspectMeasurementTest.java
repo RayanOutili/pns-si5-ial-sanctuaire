@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import sanctuary.backend.monitoring.domain.Alert;
 import sanctuary.backend.monitoring.domain.AlertKind;
@@ -61,6 +62,11 @@ class ReportSuspectMeasurementTest {
                     .filter(a -> a.subject().equals(subject) && a.quantity().equals(quantity) && a.kind() == kind)
                     .filter(Alert::isActive)
                     .findFirst();
+        }
+
+        @Override
+        public Optional<Alert> findById(UUID id) {
+            return saved.stream().filter(a -> a.id().equals(id)).findFirst();
         }
 
         @Override

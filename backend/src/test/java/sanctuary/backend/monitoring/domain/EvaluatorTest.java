@@ -86,12 +86,13 @@ class EvaluatorTest {
     void followsAlertLifecycle() {
         Alert alert = Alert.raise(waterAt(24.8), new NormalRange(18, 23));
 
-        alert.acknowledge();
+        alert.acknowledge("camille", Instant.parse("2026-10-04T12:05:00Z"));
         assertThat(alert.status()).isEqualTo(AlertStatus.ACKNOWLEDGED);
 
         alert.resolve(Instant.parse("2026-10-04T12:30:00Z"));
         assertThat(alert.isActive()).isFalse();
-        assertThatThrownBy(alert::acknowledge).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> alert.acknowledge("camille", Instant.now()))
+                .isInstanceOf(IllegalStateException.class);
     }
 
     @Test
