@@ -373,7 +373,7 @@ flowchart LR
   pg[("base du backend, PostgreSQL, un schéma par module")]
 
   capteurs -->|"capteurs/type/id, QoS 0 ou 1"| emqx
-  emqx -->|"abonnement partagé"| pipeline
+  emqx -->|"session persistante"| pipeline
   pipeline --> ts
   pipeline -->|"evenements/mesures, QoS 1, mesure.schema.json"| emqx
   emqx -->|"session persistante"| surveillance
