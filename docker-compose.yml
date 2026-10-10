@@ -21,8 +21,10 @@ services:
       - ./emqx/utilisateurs.csv:/opt/emqx/etc/utilisateurs.csv:ro
       - ./emqx/droits.conf:/opt/emqx/etc/droits.conf:ro
     ports:
-      - "1883:1883"   # MQTT
-      - "18083:18083" # dashboard
+      # les capteurs viennent du réseau donc MQTT reste ouvert
+      - "1883:1883"
+      # le dashboard n'est joignable que depuis la machine qui fait tourner docker
+      - "127.0.0.1:18083:18083"
     healthcheck:
       test: ["CMD", "/opt/emqx/bin/emqx", "ctl", "status"]
       interval: 10s
@@ -39,7 +41,8 @@ services:
       POSTGRES_USER: ${MEASUREMENTS_DB_USER:-telemetry}
       POSTGRES_PASSWORD: ${MEASUREMENTS_DB_PASSWORD:-telemetry}
     ports:
-      - "5433:5432"
+      # joignable seulement depuis la machine pour le développement
+      - "127.0.0.1:5433:5432"
     volumes:
       - measurements-data:/var/lib/postgresql/data
     healthcheck:
@@ -58,7 +61,8 @@ services:
       POSTGRES_USER: ${BUSINESS_DB_USER:-backend}
       POSTGRES_PASSWORD: ${BUSINESS_DB_PASSWORD:-backend}
     ports:
-      - "5432:5432"
+      # joignable seulement depuis la machine pour le développement
+      - "127.0.0.1:5432:5432"
     volumes:
       - business-data:/var/lib/postgresql/data
     healthcheck:
@@ -90,7 +94,8 @@ services:
       measurements-db:
         condition: service_healthy
     ports:
-      - "3000:3000"
+      # santé et messages rejetés pour le développement uniquement
+      - "127.0.0.1:3000:3000"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:3000/sante"]
       interval: 10s
@@ -106,11 +111,8 @@ services:
       - --providers.docker=true
       - --providers.docker.exposedbydefault=false
       - --entrypoints.web.address=:80
-      - --api.dashboard=true
-      - --api.insecure=true
     ports:
       - "80:80"
-      - "8080:8080" # dashboard
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     restart: unless-stopped
