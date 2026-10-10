@@ -1,6 +1,7 @@
 import { Measurement } from '../measurement';
 import { RejectedMessageError } from '../rejected-message.error';
 import { translatePoolProbe } from './pool-probe.translator';
+import { translateScale } from './scale.translator';
 
 // ce que le capteur sait mesurer d'après la fiche du fabricant
 export interface MeasuringRange {
@@ -17,6 +18,7 @@ interface SensorModel {
 // capteurs/<type>/<deviceId>
 const models: Record<string, SensorModel> = {
   'sonde-bassin': { translate: translatePoolProbe, range: { min: -20, max: 100 } },
+  balance: { translate: translateScale, range: { min: 0, max: 300 } },
 };
 
 function model(sensorType: string): SensorModel {
