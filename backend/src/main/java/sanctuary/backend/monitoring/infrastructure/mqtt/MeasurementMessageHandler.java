@@ -30,15 +30,17 @@ class MeasurementMessageHandler {
 
     private final EvaluateMeasurement evaluateMeasurement;
     private final ReportSuspectMeasurement reportSuspectMeasurement;
+    private final RejectedMessageRepository rejects;
     private final ObjectMapper json;
     private final JsonSchema contract;
     private final JsonSchema suspectContract;
 
     MeasurementMessageHandler(EvaluateMeasurement evaluateMeasurement,
-                              ReportSuspectMeasurement reportSuspectMeasurement, ObjectMapper json)
-            throws IOException {
+                              ReportSuspectMeasurement reportSuspectMeasurement, RejectedMessageRepository rejects,
+                              ObjectMapper json) throws IOException {
         this.evaluateMeasurement = evaluateMeasurement;
         this.reportSuspectMeasurement = reportSuspectMeasurement;
+        this.rejects = rejects;
         this.json = json;
         this.contract = loadContract("mesure.schema.json");
         this.suspectContract = loadContract("mesure-suspecte.schema.json");
@@ -51,13 +53,13 @@ class MeasurementMessageHandler {
         try {
             message = json.readTree(payload);
         } catch (IOException e) {
-            log.warn("Mesure ignorée : le message n'est pas du JSON");
+            reject(topic, payload, "le message n'est pas du JSON");
             return;
         }
 
         Set<ValidationMessage> errors = (suspect ? suspectContract : contract).validate(message);
         if (!errors.isEmpty()) {
-            log.warn("Mesure ignorée, contrat non respecté : {}", errors);
+            reject(topic, payload, "contrat non respecté " + errors);
             return;
         }
 
@@ -66,6 +68,12 @@ class MeasurementMessageHandler {
         } else {
             evaluateMeasurement.handle(toMeasurement(message));
         }
+    }
+
+    // on garde le message brut et la raison pour pouvoir enquêter plus tard
+    private void reject(String topic, String payload, String reason) {
+        log.warn("Mesure ignorée sur {} : {}", topic, reason);
+        rejects.save(new RejectedMessageEntity(topic, payload, reason, Instant.now()));
     }
 
     private static JsonSchema loadContract(String file) throws IOException {
