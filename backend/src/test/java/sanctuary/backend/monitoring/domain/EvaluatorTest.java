@@ -3,6 +3,7 @@ package sanctuary.backend.monitoring.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
@@ -17,12 +18,20 @@ class EvaluatorTest {
     private final Evaluator evaluator = new Evaluator();
 
     private Measurement waterAt(double celsius) {
-        return new Measurement(otterPool, "water_temperature", celsius, "°C", Instant.parse("2026-10-04T12:00:00Z"));
+        return waterAt(celsius, Instant.parse("2026-10-04T12:00:00Z"));
     }
+
+    private Measurement waterAt(double celsius, Instant at) {
+        return new Measurement(otterPool, "water_temperature", celsius, "°C", at);
+    }
+
+    // un bassin qui tolère un demi-degré et attend dix minutes hors plage avant d'alerter
+    private final MonitoringProfile patientProfile = new MonitoringProfile(otterPool,
+            Map.of("water_temperature", new NormalRange(18, 23, 0.5, Duration.ofMinutes(10))));
 
     @Test
     void raisesAlertWhenValueLeavesNormalRange() {
-        Evaluation evaluation = evaluator.evaluate(profile, waterAt(24.8), Optional.empty());
+        Evaluation evaluation = evaluator.evaluate(profile, waterAt(24.8), Optional.empty(), Optional.empty());
 
         assertThat(evaluation).isInstanceOf(Evaluation.RaiseAlert.class);
         Alert alert = ((Evaluation.RaiseAlert) evaluation).alert();
@@ -34,7 +43,7 @@ class EvaluatorTest {
     void doesNotDuplicateAnActiveAlert() {
         Alert active = Alert.raise(waterAt(24.8), new NormalRange(18, 23));
 
-        Evaluation evaluation = evaluator.evaluate(profile, waterAt(25.1), Optional.of(active));
+        Evaluation evaluation = evaluator.evaluate(profile, waterAt(25.1), Optional.of(active), Optional.empty());
 
         assertThat(evaluation).isInstanceOf(Evaluation.NothingToDo.class);
     }
@@ -43,14 +52,14 @@ class EvaluatorTest {
     void resolvesAlertWhenValueIsBackToNormal() {
         Alert active = Alert.raise(waterAt(24.8), new NormalRange(18, 23));
 
-        Evaluation evaluation = evaluator.evaluate(profile, waterAt(21.0), Optional.of(active));
+        Evaluation evaluation = evaluator.evaluate(profile, waterAt(21.0), Optional.of(active), Optional.empty());
 
         assertThat(evaluation).isEqualTo(new Evaluation.ResolveAlert(active));
     }
 
     @Test
     void doesNothingForNormalValue() {
-        assertThat(evaluator.evaluate(profile, waterAt(20.5), Optional.empty()))
+        assertThat(evaluator.evaluate(profile, waterAt(20.5), Optional.empty(), Optional.empty()))
                 .isInstanceOf(Evaluation.NothingToDo.class);
     }
 
@@ -58,7 +67,7 @@ class EvaluatorTest {
     void ignoresQuantityWithoutRule() {
         Measurement weight = new Measurement(otterPool, "weight", 12, "kg", Instant.now());
 
-        assertThat(evaluator.evaluate(profile, weight, Optional.empty()))
+        assertThat(evaluator.evaluate(profile, weight, Optional.empty(), Optional.empty()))
                 .isInstanceOf(Evaluation.NothingToDo.class);
     }
 
@@ -83,5 +92,43 @@ class EvaluatorTest {
         alert.resolve(Instant.parse("2026-10-04T12:30:00Z"));
         assertThat(alert.isActive()).isFalse();
         assertThatThrownBy(alert::acknowledge).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void keepsTheAlertOpenJustBelowTheThreshold() {
+        Alert active = Alert.raise(waterAt(24.8), new NormalRange(18, 23));
+
+        assertThat(evaluator.evaluate(patientProfile, waterAt(22.8), Optional.of(active), Optional.empty()))
+                .isInstanceOf(Evaluation.NothingToDo.class);
+        assertThat(evaluator.evaluate(patientProfile, waterAt(22.4), Optional.of(active), Optional.empty()))
+                .isEqualTo(new Evaluation.ResolveAlert(active));
+    }
+
+    @Test
+    void waitsTheMinimumDurationBeforeRaising() {
+        Instant first = Instant.parse("2026-10-04T12:00:00Z");
+
+        Evaluation start = evaluator.evaluate(patientProfile, waterAt(24, first), Optional.empty(), Optional.empty());
+        assertThat(start).isEqualTo(new Evaluation.StartBreach(new Breach(otterPool, "water_temperature", first)));
+
+        Optional<Breach> breach = Optional.of(new Breach(otterPool, "water_temperature", first));
+        assertThat(evaluator.evaluate(patientProfile, waterAt(24, first.plusSeconds(300)), Optional.empty(), breach))
+                .isInstanceOf(Evaluation.NothingToDo.class);
+        assertThat(evaluator.evaluate(patientProfile, waterAt(24, first.plusSeconds(600)), Optional.empty(), breach))
+                .isInstanceOf(Evaluation.RaiseAlert.class);
+    }
+
+    @Test
+    void forgetsAShortBreach() {
+        Optional<Breach> breach = Optional.of(new Breach(otterPool, "water_temperature", Instant.now()));
+
+        assertThat(evaluator.evaluate(patientProfile, waterAt(21), Optional.empty(), breach))
+                .isInstanceOf(Evaluation.ClearBreach.class);
+    }
+
+    @Test
+    void refusesAToleranceThatLeavesNoNormalRange() {
+        assertThatThrownBy(() -> new NormalRange(18, 23, 3, Duration.ZERO))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }

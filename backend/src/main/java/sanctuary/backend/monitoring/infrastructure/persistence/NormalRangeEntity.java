@@ -6,6 +6,7 @@ import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import java.io.Serializable;
+import java.time.Duration;
 import sanctuary.backend.monitoring.domain.NormalRange;
 
 /** une ligne par sujet et par grandeur et le profil d'un sujet regroupe ses lignes */
@@ -22,6 +23,11 @@ class NormalRangeEntity {
     @Column(name = "max_value")
     private double maxValue;
 
+    private double tolerance;
+
+    @Column(name = "min_duration_seconds")
+    private int minDurationSeconds;
+
     protected NormalRangeEntity() {
         // requis par JPA
     }
@@ -31,7 +37,7 @@ class NormalRangeEntity {
     }
 
     NormalRange toDomain() {
-        return new NormalRange(minValue, maxValue);
+        return new NormalRange(minValue, maxValue, tolerance, Duration.ofSeconds(minDurationSeconds));
     }
 
     @Embeddable
