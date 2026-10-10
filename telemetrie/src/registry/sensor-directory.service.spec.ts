@@ -1,14 +1,30 @@
+import { EventEmitter } from 'events';
 import { ConfigService } from '@nestjs/config';
 import configuration from '../config/configuration';
-import { MqttService } from '../mqtt/mqtt.service';
-import { SensorDirectory } from './sensor-directory.service';
+import { QUIET_PERIOD_MS, SensorDirectory } from './sensor-directory.service';
+
+// faux client MQTT qui accepte tout de suite l'abonnement
+class FakeClient extends EventEmitter {
+  subscribe = jest.fn((_filter: string, _options: object, callback: (error?: Error) => void) =>
+    callback(),
+  );
+  endAsync = jest.fn();
+}
+
+let fakeClient: FakeClient;
+jest.mock('mqtt', () => ({
+  connect: jest.fn(() => {
+    fakeClient = new FakeClient();
+    return fakeClient;
+  }),
+}));
 
 describe('SensorDirectory', () => {
   const config = new ConfigService(configuration());
   let directory: SensorDirectory;
 
   beforeEach(() => {
-    directory = new SensorDirectory({ subscribe: jest.fn() } as unknown as MqttService, config);
+    directory = new SensorDirectory(config);
   });
 
   const association = {
@@ -28,6 +44,23 @@ describe('SensorDirectory', () => {
     directory.handle('evenements/capteurs/t7', Buffer.from(JSON.stringify(invalid)));
 
     expect(directory.find('t7')).toBeUndefined();
+  });
+
+  it('n\'est prêt qu\'une fois les associations retenues reçues', async () => {
+    jest.useFakeTimers();
+    let ready = false;
+    directory.onModuleInit();
+    void directory.ready().then(() => (ready = true));
+
+    fakeClient.emit('connect');
+    fakeClient.emit('message', 'evenements/capteurs/t7', Buffer.from(JSON.stringify(association)));
+    await jest.advanceTimersByTimeAsync(QUIET_PERIOD_MS / 2);
+    expect(ready).toBe(false);
+
+    await jest.advanceTimersByTimeAsync(QUIET_PERIOD_MS + 100);
+    expect(ready).toBe(true);
+    expect(directory.find('t7')).toBeDefined();
+    jest.useRealTimers();
   });
 
   it('oublie un capteur quand le message retenu est vidé', () => {

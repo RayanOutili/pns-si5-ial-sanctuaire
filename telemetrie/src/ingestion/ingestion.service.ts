@@ -8,9 +8,10 @@ import { AttributedMeasurement, Measurement } from './measurement';
 import { RejectedMessageError } from './rejected-message.error';
 import { translate } from './translators';
 
-// Abonnement partagé : si on lance plusieurs instances du ms,
-// le broker répartit les messages entre elles
-export const SENSOR_TOPICS = '$share/telemetry/capteurs/#';
+// pas d'abonnement partagé car EMQX jette un message pas encore acquitté quand la seule
+// instance du groupe s'arrête alors qu'il le garde pour un abonnement simple
+// on assume donc une seule instance du ms
+export const SENSOR_TOPICS = 'capteurs/#';
 
 @Injectable()
 export class IngestionService implements OnModuleInit {
@@ -24,11 +25,15 @@ export class IngestionService implements OnModuleInit {
   ) {}
 
   onModuleInit() {
-    this.mqtt.subscribe(SENSOR_TOPICS, (topic, payload) => {
-      this.handle(topic, payload).catch((error: Error) =>
-        this.logger.error(`Échec du traitement du message ${topic} : ${error.message}`),
-      );
+    // une erreur d'enregistrement remonte jusqu'au client MQTT qui n'acquitte pas le message
+    this.mqtt.subscribe(SENSOR_TOPICS, async (topic, payload) => {
+      await this.handle(topic, payload);
     });
+    // si la base des mesures tombe on attend qu'elle revienne avant de reprendre
+    this.mqtt.resumeWhen(() => this.store.isAvailable());
+    // on attend l'annuaire car EMQX livre les mesures mises de côté dès la reconnexion
+    // sinon elles seraient rejetées comme venant d'un capteur inconnu
+    void this.directory.ready().then(() => this.mqtt.start());
   }
 
   // Message brut : traduction, vérification, rattachement au sujet, enregistrement,

@@ -28,4 +28,14 @@ export class MeasurementStore {
       .orIgnore()
       .execute();
   }
+
+  // sert à savoir quand reprendre la consommation après une panne de la base
+  async isAvailable(): Promise<boolean> {
+    try {
+      await this.records.query('SELECT 1');
+      return true;
+    } catch {
+      return false;
+    }
+  }
 }
