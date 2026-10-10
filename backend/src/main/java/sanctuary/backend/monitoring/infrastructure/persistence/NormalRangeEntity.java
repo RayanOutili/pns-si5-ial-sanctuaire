@@ -8,6 +8,7 @@ import jakarta.persistence.Table;
 import java.io.Serializable;
 import java.time.Duration;
 import sanctuary.backend.monitoring.domain.NormalRange;
+import sanctuary.backend.monitoring.domain.Subject;
 
 /** une ligne par sujet et par grandeur et le profil d'un sujet regroupe ses lignes */
 @Entity
@@ -30,6 +31,16 @@ class NormalRangeEntity {
 
     protected NormalRangeEntity() {
         // requis par JPA
+    }
+
+    static NormalRangeEntity from(Subject subject, String quantity, NormalRange range) {
+        NormalRangeEntity entity = new NormalRangeEntity();
+        entity.key = new Key(subject.type(), subject.id(), quantity);
+        entity.minValue = range.min();
+        entity.maxValue = range.max();
+        entity.tolerance = range.tolerance();
+        entity.minDurationSeconds = Math.toIntExact(range.minDuration().toSeconds());
+        return entity;
     }
 
     String quantity() {
