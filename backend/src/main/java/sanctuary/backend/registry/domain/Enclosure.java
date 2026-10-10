@@ -29,6 +29,13 @@ public class Enclosure {
         this.capacity = capacity;
     }
 
+    // on refuse d'accueillir un animal de plus quand l'enclos est déjà plein
+    public void checkRoomFor(long currentOccupants) {
+        if (currentOccupants >= capacity) {
+            throw new IllegalStateException("l'enclos " + id + " est plein (" + capacity + " places)");
+        }
+    }
+
     public String getId() {
         return id;
     }
