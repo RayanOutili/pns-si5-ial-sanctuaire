@@ -39,3 +39,15 @@ jobs:
           java-version: 21
           cache: maven
       - run: ./mvnw -B verify
+
+  contrats:
+    name: Contrats (AsyncAPI)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # le fichier AsyncAPI et les schémas qu'il référence doivent rester valides
+      # on échoue aussi sur un simple avertissement pour garder le fichier propre
+      - run: npx -y @asyncapi/cli@6.2.0 validate contrats/asyncapi.yaml --fail-severity=warn

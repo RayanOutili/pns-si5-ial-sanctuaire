@@ -1,0 +1,232 @@
+asyncapi: 3.1.0
+
+info:
+  title: Bus MQTT du sanctuaire
+  version: 1.0.0
+  description: |
+    Tous les messages qui passent par le broker EMQX entre les capteurs, la télémétrie
+    et le backend. Le format de chaque message est décrit par un schéma JSON du dossier
+    `contrats`, vérifié par les tests des deux applications.
+
+    Chaque client se connecte avec son propre compte, et chaque compte n'a accès qu'aux
+    topics de son rôle (`emqx/droits.conf`).
+
+    Garanties de livraison :
+    - au plus une fois (QoS 0) pour les mesures périodiques rapprochées, dont la suivante
+      remplace celle qui manque ;
+    - au moins une fois (QoS 1) pour les événements uniques, la santé individuelle et tout
+      ce que publie la télémétrie. Les doublons sont absorbés par les destinataires.
+
+servers:
+  local:
+    host: localhost:1883
+    protocol: mqtt
+    description: EMQX lancé par docker compose.
+    security:
+      - $ref: '#/components/securitySchemes/compteMqtt'
+
+channels:
+  capteurs:
+    address: capteurs/{type}/{deviceId}
+    title: Messages bruts des capteurs
+    description: |
+      Chaque capteur publie dans le format de son fabricant, sous son propre identifiant.
+      Seule la télémétrie lit ces messages.
+    parameters:
+      type:
+        description: Modèle de capteur, qui décide du traducteur utilisé par la télémétrie.
+        enum:
+          - sonde-bassin
+      deviceId:
+        description: Identifiant du capteur, qui est aussi le nom de son compte MQTT.
+    messages:
+      sondeBassin:
+        $ref: '#/components/messages/sondeBassin'
+
+  mesures:
+    address: evenements/mesures
+    title: Mesures vérifiées
+    description: |
+      Une mesure traduite, vérifiée, rattachée à son sujet et enregistrée. Publiée depuis
+      l'outbox de la télémétrie, donc jamais perdue une fois acceptée.
+    messages:
+      mesure:
+        $ref: '#/components/messages/mesure'
+
+  mesuresSuspectes:
+    address: evenements/mesures-suspectes
+    title: Mesures hors de la plage du capteur
+    description: |
+      Une valeur que le capteur ne sait pas mesurer. Elle n'entre pas dans les courbes,
+      mais le backend ouvre une alerte pour qu'on aille vérifier sur place.
+    messages:
+      mesureSuspecte:
+        $ref: '#/components/messages/mesureSuspecte'
+
+  associations:
+    address: evenements/capteurs/{deviceId}
+    title: Association d'un capteur à son sujet
+    description: |
+      Message retenu par le broker. La télémétrie reçoit toutes les associations dès
+      qu'elle s'abonne. Un message vide retire le capteur.
+    parameters:
+      deviceId:
+        description: Identifiant du capteur.
+    messages:
+      association:
+        $ref: '#/components/messages/association'
+
+operations:
+  capteurPublieMesureBrute:
+    action: send
+    title: Un capteur publie une mesure
+    description: Fait par chaque capteur, uniquement sous son propre identifiant.
+    channel:
+      $ref: '#/channels/capteurs'
+    bindings:
+      mqtt:
+        qos: 0
+        bindingVersion: 0.2.0
+
+  telemetrieRecoitMesuresBrutes:
+    action: receive
+    title: La télémétrie lit les messages des capteurs
+    description: |
+      Abonnement simple en session persistante. L'accusé de réception ne part qu'une fois
+      la mesure enregistrée, et EMQX garde les messages pendant un arrêt.
+    channel:
+      $ref: '#/channels/capteurs'
+    bindings:
+      mqtt:
+        qos: 1
+        bindingVersion: 0.2.0
+
+  telemetriePublieMesure:
+    action: send
+    title: La télémétrie publie une mesure vérifiée
+    channel:
+      $ref: '#/channels/mesures'
+    bindings:
+      mqtt:
+        qos: 1
+        bindingVersion: 0.2.0
+
+  backendRecoitMesure:
+    action: receive
+    title: La surveillance du backend évalue chaque mesure
+    description: Session persistante, une mesure reçue deux fois ne crée pas deux alertes.
+    channel:
+      $ref: '#/channels/mesures'
+    bindings:
+      mqtt:
+        qos: 1
+        bindingVersion: 0.2.0
+
+  telemetriePublieMesureSuspecte:
+    action: send
+    title: La télémétrie signale une mesure suspecte
+    channel:
+      $ref: '#/channels/mesuresSuspectes'
+    bindings:
+      mqtt:
+        qos: 1
+        bindingVersion: 0.2.0
+
+  backendRecoitMesureSuspecte:
+    action: receive
+    title: La surveillance ouvre une alerte à vérifier sur place
+    channel:
+      $ref: '#/channels/mesuresSuspectes'
+    bindings:
+      mqtt:
+        qos: 1
+        bindingVersion: 0.2.0
+
+  registrePublieAssociation:
+    action: send
+    title: Le Registre du backend publie l'association d'un capteur
+    channel:
+      $ref: '#/channels/associations'
+    bindings:
+      mqtt:
+        qos: 1
+        retain: true
+        bindingVersion: 0.2.0
+
+  telemetrieRecoitAssociations:
+    action: receive
+    title: La télémétrie tient à jour son annuaire des capteurs
+    description: |
+      Connexion à part et sans session, ouverte avant celle des capteurs pour que
+      l'annuaire soit chargé avant de traiter les mesures en attente.
+    channel:
+      $ref: '#/channels/associations'
+    bindings:
+      mqtt:
+        qos: 1
+        bindingVersion: 0.2.0
+
+components:
+  securitySchemes:
+    compteMqtt:
+      type: userPassword
+      description: |
+        Un compte par capteur (nom = identifiant du capteur) et un compte par service
+        (`telemetry`, `backend`). Les comptes de démonstration sont dans
+        `emqx/utilisateurs.csv`.
+
+  messages:
+    sondeBassin:
+      name: sondeBassin
+      title: Message brut de la sonde de bassin
+      contentType: application/json
+      payload:
+        type: object
+        required: [dev, v, u, ts]
+        properties:
+          dev:
+            type: string
+            description: Identifiant du capteur.
+          v:
+            type: integer
+            description: Température en centièmes de degré.
+          u:
+            type: string
+            const: cC
+          ts:
+            type: integer
+            description: Date de la mesure en secondes depuis 1970.
+      examples:
+        - name: eauNormale
+          payload:
+            dev: t7
+            v: 2150
+            u: cC
+            ts: 1791574800
+
+    mesure:
+      name: mesure
+      title: Mesure vérifiée
+      contentType: application/json
+      payload:
+        schemaFormat: application/schema+json;version=draft-07
+        schema:
+          $ref: './mesure.schema.json'
+
+    mesureSuspecte:
+      name: mesureSuspecte
+      title: Mesure suspecte
+      contentType: application/json
+      payload:
+        schemaFormat: application/schema+json;version=draft-07
+        schema:
+          $ref: './mesure-suspecte.schema.json'
+
+    association:
+      name: association
+      title: Association d'un capteur
+      contentType: application/json
+      payload:
+        schemaFormat: application/schema+json;version=draft-07
+        schema:
+          $ref: './association-capteur.schema.json'

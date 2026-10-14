@@ -64,12 +64,19 @@ les séries de mesures à la télémétrie au lieu de les lire directement.
 
 | Canal | Qui écrit | Qui lit | Contenu | QoS | Retenu |
 |---|---|---|---|---|---|
-| `capteurs/<type>/<id>` | chaque capteur | télémétrie, en abonnement partagé | format du fabricant | 0 ou 1 selon le capteur | non |
-| `evenements/mesures` | télémétrie | backend, en session persistante | `contrats/mesure.schema.json` | 1 | non |
+| `capteurs/<type>/<id>` | chaque capteur, sous son propre compte | télémétrie, en session persistante | format du fabricant | 0 ou 1 selon le capteur | non |
+| `evenements/mesures` | télémétrie, depuis son outbox | backend, en session persistante | `contrats/mesure.schema.json` | 1 | non |
+| `evenements/mesures-suspectes` | télémétrie, depuis son outbox | backend, en session persistante | `contrats/mesure-suspecte.schema.json` | 1 | non |
 | `evenements/capteurs/<id>` | backend (Registre) | télémétrie | `contrats/association-capteur.schema.json` | 1 | oui |
 | HTTP `GET /series` | backend | télémétrie | séries de mesures d'un sujet | | |
 | HTTP `/api/...` | front | backend | REST, via Traefik | | |
 | WebSocket `/ws` | backend | front | alertes en direct, via Traefik | | |
+
+Le détail de chaque topic, de ses messages et de ses garanties est décrit en AsyncAPI dans
+`contrats/asyncapi.yaml`, un fichier que la CI valide à chaque push. Chaque client se connecte au
+broker avec son propre compte et n'a accès qu'aux topics de son rôle, décrits dans
+`emqx/droits.conf`. Un capteur ne publie que sous son propre identifiant, seule la télémétrie
+publie les mesures vérifiées et seul le backend publie les associations.
 
 ### Au plus une fois, au moins une fois
 
@@ -232,7 +239,7 @@ sequenceDiagram
 | Backend | Spring Boot 3, Java 21 | un paquet par bounded context, injection de dépendances pour brancher le domaine de la surveillance sur ses adaptateurs, transactions et événements internes fournis par Spring |
 | Télémétrie | NestJS, TypeScript | un service d'entrées et de sorties, léger, où Node est à l'aise |
 | Accès aux données | JPA et Flyway côté backend, TypeORM côté télémétrie | les repositories du modèle tactique, et des migrations SQL versionnées |
-| Broker | EMQX | MQTT est léger et adapté aux capteurs. EMQX gère les sessions persistantes, les messages retenus et les abonnements partagés dont on se sert |
+| Broker | EMQX | MQTT est léger et adapté aux capteurs. EMQX gère les sessions persistantes, les messages retenus, les comptes et les droits par topic dont on se sert |
 | Gateway | Traefik | une seule entrée côté web, configurée depuis docker compose |
 | Bases | TimescaleDB et PostgreSQL | TimescaleDB pour les mesures dans le temps, PostgreSQL pour le reste du métier et les comptes |
 | Authentification | JWT avec Spring Security | standard, pas de serveur d'identité à faire tourner |
