@@ -2,6 +2,7 @@ package sanctuary.backend.monitoring.domain;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -30,6 +31,13 @@ public class MonitoringProfile {
     // on s'en sert quand le vétérinaire règle un seuil
     public void defineNormalRange(String quantity, NormalRange range) {
         normalRanges.put(Objects.requireNonNull(quantity), Objects.requireNonNull(range));
+    }
+
+    // le vétérinaire retire une règle qui n'a plus lieu d'être
+    public void removeNormalRange(String quantity) {
+        if (normalRanges.remove(quantity) == null) {
+            throw new NoSuchElementException("pas de plage normale pour " + quantity);
+        }
     }
 
     public Map<String, NormalRange> normalRanges() {

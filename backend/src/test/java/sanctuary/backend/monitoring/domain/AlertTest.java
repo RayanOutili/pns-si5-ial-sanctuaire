@@ -1,6 +1,7 @@
 package sanctuary.backend.monitoring.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
@@ -27,5 +28,43 @@ class AlertTest {
         Alert alert = Alert.raise(boiling, new NormalRange(18, 23));
 
         assertThat(alert.kind()).isEqualTo(AlertKind.OUT_OF_NORMAL_RANGE);
+    }
+
+    @Test
+    void remembersWhoTookCareOfIt() {
+        Alert alert = Alert.onSiteCheck(boiling, "hors de la plage du capteur");
+        Instant at = Instant.parse("2026-10-09T18:05:00Z");
+
+        alert.acknowledge("camille", at);
+
+        assertThat(alert.status()).isEqualTo(AlertStatus.ACKNOWLEDGED);
+        assertThat(alert.acknowledgedBy()).isEqualTo("camille");
+        assertThat(alert.acknowledgedAt()).isEqualTo(at);
+    }
+
+    @Test
+    void onSiteCheckIsClosedBySomeone() {
+        Alert alert = Alert.onSiteCheck(boiling, "hors de la plage du capteur");
+
+        alert.resolveBy("camille", Instant.parse("2026-10-09T18:30:00Z"));
+
+        assertThat(alert.isActive()).isFalse();
+        assertThat(alert.resolvedBy()).isEqualTo("camille");
+    }
+
+    @Test
+    void anAutomaticResolutionHasNobodyBehindIt() {
+        Alert alert = Alert.raise(boiling, new NormalRange(18, 23));
+
+        alert.resolve(Instant.parse("2026-10-09T18:30:00Z"));
+
+        assertThat(alert.resolvedBy()).isNull();
+    }
+
+    @Test
+    void needsToKnowWhoActs() {
+        Alert alert = Alert.onSiteCheck(boiling, "hors de la plage du capteur");
+
+        assertThatThrownBy(() -> alert.acknowledge(" ", Instant.now())).isInstanceOf(IllegalArgumentException.class);
     }
 }

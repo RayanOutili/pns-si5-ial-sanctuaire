@@ -17,9 +17,19 @@ public class Alert {
     private final Instant raisedAt;
     private AlertStatus status;
     private Instant resolvedAt;
+    private String acknowledgedBy;
+    private Instant acknowledgedAt;
+    // vide quand l'alerte s'est fermée toute seule au retour à la normale
+    private String resolvedBy;
 
     public Alert(UUID id, Subject subject, String quantity, AlertKind kind, double value, String unit,
                  String reason, Instant raisedAt, AlertStatus status, Instant resolvedAt) {
+        this(id, subject, quantity, kind, value, unit, reason, raisedAt, status, resolvedAt, null, null, null);
+    }
+
+    public Alert(UUID id, Subject subject, String quantity, AlertKind kind, double value, String unit,
+                 String reason, Instant raisedAt, AlertStatus status, Instant resolvedAt,
+                 String acknowledgedBy, Instant acknowledgedAt, String resolvedBy) {
         this.id = Objects.requireNonNull(id);
         this.subject = Objects.requireNonNull(subject);
         this.quantity = Objects.requireNonNull(quantity);
@@ -30,6 +40,9 @@ public class Alert {
         this.raisedAt = Objects.requireNonNull(raisedAt);
         this.status = Objects.requireNonNull(status);
         this.resolvedAt = resolvedAt;
+        this.acknowledgedBy = acknowledgedBy;
+        this.acknowledgedAt = acknowledgedAt;
+        this.resolvedBy = resolvedBy;
     }
 
     // une mesure sort de sa plage normale donc on ouvre une alerte
@@ -47,21 +60,37 @@ public class Alert {
                 measurement.recordedAt(), AlertStatus.OPEN, null);
     }
 
-    // quelqu'un de l'équipe s'en occupe
-    public void acknowledge() {
+    // quelqu'un de l'équipe s'en occupe et on garde qui et quand
+    public void acknowledge(String by, Instant at) {
         if (status != AlertStatus.OPEN) {
             throw new IllegalStateException("seule une alerte ouverte peut être prise en charge");
         }
+        acknowledgedBy = requireSomeone(by);
+        acknowledgedAt = Objects.requireNonNull(at);
         status = AlertStatus.ACKNOWLEDGED;
     }
 
-    // le problème est réglé ou la valeur est revenue à la normale
+    // la valeur est revenue à la normale et l'alerte se ferme toute seule
     public void resolve(Instant at) {
         if (status == AlertStatus.RESOLVED) {
             throw new IllegalStateException("alerte déjà résolue");
         }
         status = AlertStatus.RESOLVED;
         resolvedAt = Objects.requireNonNull(at);
+    }
+
+    // quelqu'un a réglé le problème par exemple après être allé vérifier sur place
+    public void resolveBy(String by, Instant at) {
+        String someone = requireSomeone(by);
+        resolve(at);
+        resolvedBy = someone;
+    }
+
+    private static String requireSomeone(String by) {
+        if (by == null || by.isBlank()) {
+            throw new IllegalArgumentException("il faut dire qui s'occupe de l'alerte");
+        }
+        return by;
     }
 
     public boolean isActive() {
@@ -106,5 +135,17 @@ public class Alert {
 
     public Instant resolvedAt() {
         return resolvedAt;
+    }
+
+    public String acknowledgedBy() {
+        return acknowledgedBy;
+    }
+
+    public Instant acknowledgedAt() {
+        return acknowledgedAt;
+    }
+
+    public String resolvedBy() {
+        return resolvedBy;
     }
 }
