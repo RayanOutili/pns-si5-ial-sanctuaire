@@ -1,7 +1,8 @@
 import type { Subject } from '../registry/sensor-association';
 
 // Grandeurs que le ms sait traiter pour l'instant
-export type Quantity = 'water_temperature';
+// door_state vaut 1 pour une porte ouverte et 0 pour une porte fermée
+export type Quantity = 'water_temperature' | 'weight' | 'door_state';
 
 // Mesure dans notre format commun, quel que soit le fabricant du capteur
 export interface Measurement {

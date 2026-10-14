@@ -27,4 +27,13 @@ describe('message de mesure', () => {
     expect(message.topic).toBe('evenements/mesures');
     expect(JSON.parse(message.payload)).toEqual(toMeasurementMessage(measurement));
   });
+
+  it('accepte le poids et l\'état d\'une porte dans le contrat', () => {
+    const validate = loadContract(configuration().contractsDir, 'mesure.schema.json');
+    const weight = { ...measurement, quantity: 'weight' as const, value: 9.2, unit: 'kg' };
+    const door = { ...measurement, quantity: 'door_state' as const, value: 1, unit: 'état' };
+
+    expect(validate(toMeasurementMessage(weight)).valid).toBe(true);
+    expect(validate(toMeasurementMessage(door)).valid).toBe(true);
+  });
 });

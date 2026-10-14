@@ -2,3 +2,5 @@ user_id,password,is_superuser
 telemetry,telemetrie-demo,false
 backend,backend-demo,false
 t7,t7-demo,false
+b12,b12-demo,false
+p3,p3-demo,false
