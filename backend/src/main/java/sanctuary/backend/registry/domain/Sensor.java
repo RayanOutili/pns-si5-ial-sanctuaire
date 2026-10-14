@@ -33,6 +33,13 @@ public class Sensor {
         this.subjectId = subjectId;
     }
 
+    // le capteur change de sujet ou de grandeur par exemple quand on le déplace
+    public void attachTo(String quantity, String subjectType, String subjectId) {
+        this.quantity = quantity;
+        this.subjectType = subjectType;
+        this.subjectId = subjectId;
+    }
+
     public String getDeviceId() {
         return deviceId;
     }

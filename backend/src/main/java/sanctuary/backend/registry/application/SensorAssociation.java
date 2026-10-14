@@ -16,6 +16,10 @@ public record SensorAssociation(String deviceId, String quantity, Subject subjec
     }
 
     public String topic() {
+        return topicOf(deviceId);
+    }
+
+    public static String topicOf(String deviceId) {
         return "evenements/capteurs/" + deviceId;
     }
 }
