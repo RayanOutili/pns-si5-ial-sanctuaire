@@ -9,6 +9,7 @@ import org.springframework.integration.core.MessageProducer;
 import org.springframework.integration.mqtt.core.DefaultMqttPahoClientFactory;
 import org.springframework.integration.mqtt.inbound.MqttPahoMessageDrivenChannelAdapter;
 import org.springframework.messaging.MessageChannel;
+import sanctuary.backend.shared.mqtt.MqttCredentials;
 
 /**
  * on s'abonne à evenements/mesures avec une session persistante
@@ -27,10 +28,11 @@ class MeasurementInboundConfig {
     }
 
     @Bean
-    MessageProducer measurementsInbound(@Value("${mqtt.url}") String url) {
+    MessageProducer measurementsInbound(@Value("${mqtt.url}") String url, MqttCredentials credentials) {
         MqttConnectOptions options = new MqttConnectOptions();
         options.setServerURIs(new String[] {url});
         options.setAutomaticReconnect(true);
+        credentials.applyTo(options);
         options.setCleanSession(false);
         DefaultMqttPahoClientFactory factory = new DefaultMqttPahoClientFactory();
         factory.setConnectionOptions(options);

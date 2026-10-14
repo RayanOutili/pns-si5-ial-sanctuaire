@@ -2,9 +2,9 @@ spring:
   application:
     name: sanctuary-backend
   datasource:
-    url: jdbc:postgresql://${BUSINESS_DB_HOST:localhost}:${BUSINESS_DB_PORT:5432}/${BUSINESS_DB_NAME:sanctuary}
-    username: ${BUSINESS_DB_USER:backend}
-    password: ${BUSINESS_DB_PASSWORD:backend}
+    url: jdbc:postgresql://${BACKEND_DB_HOST:localhost}:${BACKEND_DB_PORT:5432}/${BACKEND_DB_NAME:sanctuary}
+    username: ${BACKEND_DB_USER:backend}
+    password: ${BACKEND_DB_PASSWORD:backend}
   jpa:
     # Le schéma est géré par les migrations Flyway, Hibernate se contente de vérifier
     hibernate:
@@ -13,6 +13,9 @@ spring:
 
 mqtt:
   url: ${MQTT_URL:tcp://localhost:1883}
+  # compte du backend sur le broker et vide tant que le broker accepte les connexions anonymes
+  username: ${MQTT_USERNAME:}
+  password: ${MQTT_PASSWORD:}
 
 # Santé exposée sur /api/sante, comme le ms télémétrie expose /sante
 management:

@@ -16,9 +16,15 @@ services:
       EMQX_RETAINER__BACKEND__STORAGE_TYPE: disc
     volumes:
       - emqx-data:/opt/emqx/data
+      # comptes des capteurs et des services et droits de chacun sur les topics
+      - ./emqx/base.hocon:/opt/emqx/etc/base.hocon:ro
+      - ./emqx/utilisateurs.csv:/opt/emqx/etc/utilisateurs.csv:ro
+      - ./emqx/droits.conf:/opt/emqx/etc/droits.conf:ro
     ports:
-      - "1883:1883"   # MQTT
-      - "18083:18083" # dashboard
+      # les capteurs viennent du réseau donc MQTT reste ouvert
+      - "1883:1883"
+      # le dashboard n'est joignable que depuis la machine qui fait tourner docker
+      - "127.0.0.1:18083:18083"
     healthcheck:
       test: ["CMD", "/opt/emqx/bin/emqx", "ctl", "status"]
       interval: 10s
@@ -35,7 +41,8 @@ services:
       POSTGRES_USER: ${MEASUREMENTS_DB_USER:-telemetry}
       POSTGRES_PASSWORD: ${MEASUREMENTS_DB_PASSWORD:-telemetry}
     ports:
-      - "5433:5432"
+      # joignable seulement depuis la machine pour le développement
+      - "127.0.0.1:5433:5432"
     volumes:
       - measurements-data:/var/lib/postgresql/data
     healthcheck:
@@ -45,18 +52,19 @@ services:
       retries: 6
     restart: unless-stopped
 
-  # Base métier du backend (un schéma par module) et comptes utilisateurs
-  business-db:
+  # base du backend avec un schéma par module et les comptes utilisateurs
+  backend-db:
     image: postgres:17
-    container_name: sanctuaire-business-db
+    container_name: sanctuaire-backend-db
     environment:
-      POSTGRES_DB: ${BUSINESS_DB_NAME:-sanctuary}
-      POSTGRES_USER: ${BUSINESS_DB_USER:-backend}
-      POSTGRES_PASSWORD: ${BUSINESS_DB_PASSWORD:-backend}
+      POSTGRES_DB: ${BACKEND_DB_NAME:-sanctuary}
+      POSTGRES_USER: ${BACKEND_DB_USER:-backend}
+      POSTGRES_PASSWORD: ${BACKEND_DB_PASSWORD:-backend}
     ports:
-      - "5432:5432"
+      # joignable seulement depuis la machine pour le développement
+      - "127.0.0.1:5432:5432"
     volumes:
-      - business-data:/var/lib/postgresql/data
+      - backend-data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
@@ -73,6 +81,8 @@ services:
     environment:
       PORT: 3000
       MQTT_URL: mqtt://emqx:1883
+      MQTT_USERNAME: ${MQTT_TELEMETRY_USER:-telemetry}
+      MQTT_PASSWORD: ${MQTT_TELEMETRY_PASSWORD:-telemetrie-demo}
       MEASUREMENTS_DB_HOST: measurements-db
       MEASUREMENTS_DB_PORT: 5432
       MEASUREMENTS_DB_NAME: ${MEASUREMENTS_DB_NAME:-measurements}
@@ -84,7 +94,8 @@ services:
       measurements-db:
         condition: service_healthy
     ports:
-      - "3000:3000"
+      # santé et messages rejetés pour le développement uniquement
+      - "127.0.0.1:3000:3000"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:3000/sante"]
       interval: 10s
@@ -100,11 +111,8 @@ services:
       - --providers.docker=true
       - --providers.docker.exposedbydefault=false
       - --entrypoints.web.address=:80
-      - --api.dashboard=true
-      - --api.insecure=true
     ports:
       - "80:80"
-      - "8080:8080" # dashboard
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     restart: unless-stopped
@@ -116,14 +124,16 @@ services:
       dockerfile: backend/Dockerfile
     container_name: sanctuaire-backend
     environment:
-      BUSINESS_DB_HOST: business-db
-      BUSINESS_DB_PORT: 5432
-      BUSINESS_DB_NAME: ${BUSINESS_DB_NAME:-sanctuary}
-      BUSINESS_DB_USER: ${BUSINESS_DB_USER:-backend}
-      BUSINESS_DB_PASSWORD: ${BUSINESS_DB_PASSWORD:-backend}
+      BACKEND_DB_HOST: backend-db
+      BACKEND_DB_PORT: 5432
+      BACKEND_DB_NAME: ${BACKEND_DB_NAME:-sanctuary}
+      BACKEND_DB_USER: ${BACKEND_DB_USER:-backend}
+      BACKEND_DB_PASSWORD: ${BACKEND_DB_PASSWORD:-backend}
       MQTT_URL: tcp://emqx:1883
+      MQTT_USERNAME: ${MQTT_BACKEND_USER:-backend}
+      MQTT_PASSWORD: ${MQTT_BACKEND_PASSWORD:-backend-demo}
     depends_on:
-      business-db:
+      backend-db:
         condition: service_healthy
       emqx:
         condition: service_healthy
@@ -136,4 +146,4 @@ services:
 volumes:
   emqx-data:
   measurements-data:
-  business-data:
+  backend-data:

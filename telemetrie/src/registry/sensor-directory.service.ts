@@ -2,6 +2,7 @@ import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/commo
 import { ConfigService } from '@nestjs/config';
 import { connect, MqttClient } from 'mqtt';
 import { loadContract } from '../contracts/load-contract';
+import { mqttCredentials } from '../mqtt/mqtt-credentials';
 import { SensorAssociation } from './sensor-association';
 
 export const ASSOCIATION_TOPICS = 'evenements/capteurs/+';
@@ -37,6 +38,7 @@ export class SensorDirectory implements OnModuleInit, OnModuleDestroy {
     const url = this.config.get<string>('mqtt.url', 'mqtt://localhost:1883');
     const client = connect(url, {
       clientId: `telemetry-registry-${Math.random().toString(16).slice(2, 10)}`,
+      ...mqttCredentials(this.config),
       protocolVersion: 5,
       reconnectPeriod: 2000,
     });

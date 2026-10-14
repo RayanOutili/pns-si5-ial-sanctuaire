@@ -10,6 +10,9 @@ export default () => ({
     clientId: process.env.MQTT_CLIENT_ID ?? 'telemetry',
     // durée pendant laquelle EMQX garde la session et les mesures d'un ms arrêté
     sessionExpirySeconds: parseInt(process.env.MQTT_SESSION_EXPIRY_SECONDS ?? '86400', 10),
+    // compte du ms sur le broker et vide tant que le broker accepte les connexions anonymes
+    username: process.env.MQTT_USERNAME,
+    password: process.env.MQTT_PASSWORD,
   },
   database: {
     host: process.env.MEASUREMENTS_DB_HOST ?? 'localhost',
