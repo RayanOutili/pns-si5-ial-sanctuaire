@@ -6,4 +6,6 @@ import java.util.Optional;
 public interface MonitoringProfileRepository {
 
     Optional<MonitoringProfile> findBySubject(Subject subject);
+
+    void save(MonitoringProfile profile);
 }

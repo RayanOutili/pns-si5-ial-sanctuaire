@@ -47,6 +47,15 @@ class AlertEntity {
     @Column(name = "resolved_at")
     private Instant resolvedAt;
 
+    @Column(name = "acknowledged_by")
+    private String acknowledgedBy;
+
+    @Column(name = "acknowledged_at")
+    private Instant acknowledgedAt;
+
+    @Column(name = "resolved_by")
+    private String resolvedBy;
+
     protected AlertEntity() {
 
     }
@@ -64,11 +73,14 @@ class AlertEntity {
         entity.status = alert.status();
         entity.raisedAt = alert.raisedAt();
         entity.resolvedAt = alert.resolvedAt();
+        entity.acknowledgedBy = alert.acknowledgedBy();
+        entity.acknowledgedAt = alert.acknowledgedAt();
+        entity.resolvedBy = alert.resolvedBy();
         return entity;
     }
 
     Alert toDomain() {
         return new Alert(id, new Subject(subjectType, subjectId), quantity, kind, value, unit, reason,
-                raisedAt, status, resolvedAt);
+                raisedAt, status, resolvedAt, acknowledgedBy, acknowledgedAt, resolvedBy);
     }
 }

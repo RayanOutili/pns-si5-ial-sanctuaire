@@ -30,4 +30,15 @@ class JpaMonitoringProfileRepository implements MonitoringProfileRepository {
                 .collect(Collectors.toMap(NormalRangeEntity::quantity, NormalRangeEntity::toDomain));
         return Optional.of(new MonitoringProfile(subject, ranges));
     }
+
+    // une ligne par plage et les lignes des plages retirées disparaissent
+    @Override
+    public void save(MonitoringProfile profile) {
+        Subject subject = profile.subject();
+        List<NormalRangeEntity> existing = jpa.findByKeySubjectTypeAndKeySubjectId(subject.type(), subject.id());
+        jpa.deleteAll(existing.stream()
+                .filter(row -> !profile.normalRanges().containsKey(row.quantity())).toList());
+        jpa.saveAll(profile.normalRanges().entrySet().stream()
+                .map(entry -> NormalRangeEntity.from(subject, entry.getKey(), entry.getValue())).toList());
+    }
 }

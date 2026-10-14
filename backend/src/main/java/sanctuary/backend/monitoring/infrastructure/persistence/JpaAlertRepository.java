@@ -1,8 +1,14 @@
 package sanctuary.backend.monitoring.infrastructure.persistence;
 
+import jakarta.persistence.criteria.Predicate;
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Repository;
 import sanctuary.backend.monitoring.domain.Alert;
 import sanctuary.backend.monitoring.domain.AlertKind;
@@ -28,8 +34,27 @@ class JpaAlertRepository implements AlertRepository {
     }
 
     @Override
-    public List<Alert> findAllOrderedByMostRecent() {
-        return jpa.findAllByOrderByRaisedAtDesc().stream().map(AlertEntity::toDomain).toList();
+    public Optional<Alert> findById(UUID id) {
+        return jpa.findById(id).map(AlertEntity::toDomain);
+    }
+
+    @Override
+    public List<Alert> findMatching(Set<Subject> subjects, Set<AlertStatus> statuses) {
+        Specification<AlertEntity> filter = (alert, query, where) -> {
+            List<Predicate> conditions = new ArrayList<>();
+            if (!subjects.isEmpty()) {
+                conditions.add(where.or(subjects.stream()
+                        .map(subject -> where.and(where.equal(alert.get("subjectType"), subject.type()),
+                                where.equal(alert.get("subjectId"), subject.id())))
+                        .toArray(Predicate[]::new)));
+            }
+            if (!statuses.isEmpty()) {
+                conditions.add(alert.get("status").in(statuses));
+            }
+            return where.and(conditions.toArray(Predicate[]::new));
+        };
+        return jpa.findAll(filter, Sort.by(Sort.Direction.DESC, "raisedAt")).stream()
+                .map(AlertEntity::toDomain).toList();
     }
 
     @Override
