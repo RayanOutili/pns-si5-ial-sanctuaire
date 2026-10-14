@@ -1,6 +1,6 @@
 import { Column, Entity, PrimaryColumn } from 'typeorm';
 
-// Ligne de l'hypertable measurements (la table est créée par db/init.sql)
+// ligne de l'hypertable measurements créée par les migrations
 @Entity({ name: 'measurements' })
 export class MeasurementRecord {
   @PrimaryColumn({ name: 'recorded_at', type: 'timestamptz' })

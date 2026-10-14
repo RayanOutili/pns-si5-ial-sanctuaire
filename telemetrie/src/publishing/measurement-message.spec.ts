@@ -1,10 +1,9 @@
 import configuration from '../config/configuration';
 import { loadContract } from '../contracts/load-contract';
 import { AttributedMeasurement } from '../ingestion/measurement';
-import { MqttService } from '../mqtt/mqtt.service';
-import { MeasurementPublisher, toMeasurementMessage } from './measurement-publisher.service';
+import { measurementMessage, toMeasurementMessage } from './measurement-message';
 
-describe('MeasurementPublisher', () => {
+describe('message de mesure', () => {
   const measurement: AttributedMeasurement = {
     deviceId: 't7',
     quantity: 'water_temperature',
@@ -22,10 +21,10 @@ describe('MeasurementPublisher', () => {
     expect(result).toEqual({ valid: true, value: expect.any(Object) });
   });
 
-  it('publie sur evenements/mesures en QoS 1', async () => {
-    const mqtt = { publish: jest.fn().mockResolvedValue(undefined) };
-    await new MeasurementPublisher(mqtt as unknown as MqttService).publish(measurement);
+  it('est destiné à evenements/mesures', () => {
+    const message = measurementMessage(measurement);
 
-    expect(mqtt.publish).toHaveBeenCalledWith('evenements/mesures', expect.any(String), { qos: 1 });
+    expect(message.topic).toBe('evenements/mesures');
+    expect(JSON.parse(message.payload)).toEqual(toMeasurementMessage(measurement));
   });
 });

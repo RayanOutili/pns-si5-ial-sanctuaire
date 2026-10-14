@@ -4,7 +4,8 @@
 // Utilisation :
 //   node sonde-bassin.js              valeurs normales toutes les 5 s
 //   node sonde-bassin.js --pic        une seule valeur trop chaude (24,8 °C)
-//   node sonde-bassin.js --absurde    une seule valeur impossible (87 °C)
+//   node sonde-bassin.js --absurde    une seule valeur hors de ce que mesure la sonde (150 °C)
+//   node sonde-bassin.js --valeur 87  une seule valeur au choix en °C
 //   options : --device t7  --interval 5  (MQTT_URL pour changer de broker)
 const mqtt = require('mqtt');
 
@@ -42,8 +43,13 @@ client.on('connect', async () => {
     await sendOnce(24.8);
     return client.end();
   }
+  // la sonde mesure de -20 à 100 °C donc 150 °C finit en mesure suspecte
   if (args.includes('--absurde')) {
-    await sendOnce(87);
+    await sendOnce(150);
+    return client.end();
+  }
+  if (args.includes('--valeur')) {
+    await sendOnce(Number(option('--valeur', '20')));
     return client.end();
   }
 
