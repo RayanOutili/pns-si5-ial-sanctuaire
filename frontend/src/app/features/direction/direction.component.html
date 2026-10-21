@@ -1,0 +1,60 @@
+<app-layout [role]="role" searchPlaceholder="Rechercher un animal, un habitat…">
+  <div class="page-heading">
+    <div>
+      <h1 class="page-title">Direction et gestion</h1>
+      <p class="page-subtitle">
+        {{ animalCount }} animaux sur {{ capacity }} places ·
+        {{ enclosures.length }} enclos · {{ alerts.length }} alertes actives ·
+        {{ sensorCount }} capteurs
+      </p>
+    </div>
+    <button type="button" class="btn btn-outline">
+      <app-icon name="calendarDays" [size]="16" />Octobre 2026
+    </button>
+  </div>
+
+  <section class="indicator-row">
+    <div class="indicator-card">
+      <span class="indicator-label">Enclos actifs</span
+      ><span class="indicator-value">{{ enclosures.length }}</span
+      ><span class="indicator-note"
+        >{{ enclosures.length - alerts.length }} sans alerte ·
+        {{ alerts.length }} à surveiller</span
+      >
+    </div>
+    <div class="indicator-card">
+      <span class="indicator-label">Places occupées</span
+      ><span class="indicator-value">{{ animalCount }} / {{ capacity }}</span
+      ><span class="indicator-note"
+        >{{
+          capacity ? ((animalCount / capacity) * 100 | number: "1.0-0") : 0
+        }}
+        % de capacité utilisée</span
+      >
+    </div>
+    <div class="indicator-card">
+      <span class="indicator-label">Alertes actives</span
+      ><span class="indicator-value tone-warning">{{ alerts.length }}</span
+      ><span class="indicator-note tone-warning"
+        >Issues du monitoring backend</span
+      >
+    </div>
+    <div class="indicator-card">
+      <span class="indicator-label">Capteurs installés</span
+      ><span class="indicator-value tone-danger">{{ sensorCount }}</span
+      ><span class="indicator-note tone-danger"
+        >État de disponibilité non exposé</span
+      >
+    </div>
+  </section>
+
+  <app-direction-trends
+    [occupancy]="occupancy"
+    [animalCount]="animalCount"
+    [capacity]="capacity"
+    [activeIncidentCount]="alerts.length"
+  />
+  <app-direction-enclosures [enclosures]="enclosures" [animalCount]="animalCount" />
+  <app-direction-alerts [alerts]="alerts" />
+  <app-direction-management />
+</app-layout>

@@ -1,0 +1,27 @@
+<app-layout [role]="role" searchPlaceholder="Rechercher un animal, un dossier…">
+  <div class="page-heading">
+    <div>
+      <h1 class="page-title">Dossier médical de {{ animal?.name ?? 'l’animal' }}</h1>
+      <p class="page-subtitle">
+        Dossier {{ animal?.id ?? 'en chargement' }} · Accès clinique complet ·
+        {{ enclosure?.id ?? 'Enclos inconnu' }} · {{ animal?.species ?? 'Espèce inconnue' }}
+      </p>
+    </div>
+    <button type="button" class="btn">
+      <app-icon name="plus" [size]="16" color="#fff" />Ajouter une consultation
+    </button>
+  </div>
+  <app-veterinaire-animal-header [steps]="steps" [animal]="animal" [enclosure]="enclosure" />
+  <app-veterinaire-signals [alerts]="alerts" [animal]="animal" />
+  <nav class="tab-bar">
+    @for (tab of tabs; track tab; let index = $index) {
+      <a href="#" class="tab-link" [class.is-active]="index === 0">{{ tab }}</a>
+    }
+  </nav>
+  <div class="clinical-grid">
+    <div class="clinical-column">
+      <app-veterinaire-health-history [profile]="profile" />
+    </div>
+    <app-veterinaire-care-panel [animal]="animal" [profile]="profile" [enclosure]="enclosure" />
+  </div>
+</app-layout>

@@ -1,0 +1,93 @@
+<section class="card management-panel">
+  <h2 class="section-title">Gestion animaux et enclos</h2>
+  <div class="management-grid">
+    <article class="management-card">
+      <div class="section-heading">
+        <div class="management-title">
+          <span class="management-icon"
+            ><app-icon name="plus" [size]="16" /></span
+          >Ajouter un animal
+        </div>
+        <span class="management-hint">Alimente les tableaux existants</span>
+      </div>
+      <form class="management-form" (ngSubmit)="submitAnimal()" #animalForm="ngForm">
+        <label class="management-field">
+          <span class="management-field-label">Identifiant</span>
+          <input name="animalId" [(ngModel)]="animal.id" required placeholder="Ex. nala" />
+        </label>
+        <label class="management-field">
+          <span class="management-field-label">Nom</span>
+          <input name="animalName" [(ngModel)]="animal.name" required placeholder="Ex. Nala" />
+        </label>
+        <label class="management-field">
+          <span class="management-field-label">Espèce</span>
+          <input name="animalSpecies" [(ngModel)]="animal.species" required placeholder="Ex. Panda roux" />
+        </label>
+        <label class="management-field">
+          <span class="management-field-label">Enclos</span>
+          <select name="animalEnclosure" [(ngModel)]="animal.enclosureId" required>
+            <option value="" disabled>Sélectionner un enclos</option>
+            @for (enclosure of enclosures; track enclosure.id) {
+              <option [value]="enclosure.id">{{ enclosure.id }} · {{ enclosure.name }}</option>
+            }
+          </select>
+        </label>
+        <label class="management-field">
+          <span class="management-field-label">Sexe</span>
+          <select name="animalSex" [(ngModel)]="animal.sex" required>
+            <option value="UNKNOWN">Inconnu</option>
+            <option value="FEMALE">Femelle</option>
+            <option value="MALE">Mâle</option>
+          </select>
+        </label>
+        <label class="management-field">
+          <span class="management-field-label">Date d’arrivée</span>
+          <input name="animalArrivalDate" type="date" [(ngModel)]="animal.arrivalDate" required />
+        </label>
+        <label class="management-field">
+          <span class="management-field-label">Date de naissance</span>
+          <input name="animalBirthDate" type="date" [(ngModel)]="animal.birthDate" placeholder="Optionnelle" />
+        </label>
+        <div class="management-form-footer">
+          <span class="management-hint" aria-live="polite">{{ animalError || (animalSubmitted ? "Animal ajouté" : "Champs obligatoires") }}</span>
+          <button type="submit" class="btn btn-soft" [disabled]="animalForm.invalid">Ajouter l’animal</button>
+        </div>
+      </form>
+    </article>
+    <article class="management-card">
+      <div class="section-heading">
+        <div class="management-title">
+          <span class="management-icon"><app-icon name="plus" [size]="16" /></span
+          >Ajouter un enclos
+        </div>
+        <span class="management-hint">Capacité et type d’habitat</span>
+      </div>
+      <form class="management-form" (ngSubmit)="submitEnclosure()" #enclosureForm="ngForm">
+        <label class="management-field">
+          <span class="management-field-label">Identifiant</span>
+          <input name="enclosureId" [(ngModel)]="enclosure.id" required placeholder="Ex. B03" />
+        </label>
+        <label class="management-field">
+          <span class="management-field-label">Nom</span>
+          <input name="enclosureName" [(ngModel)]="enclosure.name" required placeholder="Ex. Bambouseraie" />
+        </label>
+        <label class="management-field">
+          <span class="management-field-label">Type</span>
+          <select name="enclosureType" [(ngModel)]="enclosure.type" required>
+            <option value="terrestrial">Terrestre</option>
+            <option value="aquatic">Aquatique</option>
+            <option value="aviary">Volière</option>
+          </select>
+        </label>
+        <label class="management-field">
+          <span class="management-field-label">Capacité</span>
+          <input name="enclosureCapacity" type="number" min="1" [(ngModel)]="enclosure.capacity" required placeholder="Ex. 6" />
+        </label>
+        <div class="management-form-footer">
+          <span class="management-hint" aria-live="polite">{{ enclosureError || (enclosureSubmitted ? "Enclos ajouté" : "Champs obligatoires") }}</span>
+          <button type="submit" class="btn btn-soft" [disabled]="enclosureForm.invalid">Ajouter l’enclos</button>
+        </div>
+      </form>
+    </article>
+  </div>
+</section>

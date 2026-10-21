@@ -1,0 +1,52 @@
+<app-layout [role]="role" searchPlaceholder="Rechercher un animal…">
+  <div class="page-heading">
+    <div>
+      <h1 class="page-title">Mes animaux</h1>
+      <p class="page-subtitle">{{ animals.length }} anim{{animals.length <=1 ? 'al' : 'aux' }} enregistré{{ animals.length > 1 ? 's' : '' }} dans le registre</p>
+    </div>
+  </div>
+
+  <section class="animal-list" aria-labelledby="animal-list-title">
+    <div class="section-heading">
+      <h2 id="animal-list-title" class="section-title">Tous les animaux</h2>
+      <span class="section-meta">{{ canOpenMedicalFile ? 'Accès clinique' : 'Registre animalier' }}</span>
+    </div>
+
+    @if (animals.length === 0) {
+      <div class="card empty-state">Aucun animal n'est disponible dans le registre.</div>
+    } @else {
+      <div class="animal-grid">
+        @for (animal of animals; track animal.id) {
+          @if (canOpenMedicalFile) {
+            <a class="animal-card" [routerLink]="['/veterinaire/animaux', animal.id]">
+              <ng-container *ngTemplateOutlet="animalCard; context: { animal: animal }" />
+            </a>
+          } @else {
+            <article class="animal-card">
+              <ng-container *ngTemplateOutlet="animalCard; context: { animal: animal }" />
+            </article>
+          }
+        }
+      </div>
+    }
+  </section>
+</app-layout>
+
+<ng-template #animalCard let-animal="animal">
+  <div class="animal-card-heading">
+    <div>
+      <h3 class="animal-card-name">{{ animal.name }}</h3>
+      <p class="animal-card-species">{{ animal.species }}</p>
+    </div>
+    <span class="pill">{{ animal.id }}</span>
+  </div>
+  <div class="animal-card-details">
+    <span>{{ animal.sex }}</span>
+    <span>Arrivée le {{ animal.arrivalDate }}</span>
+  </div>
+  @if (canOpenMedicalFile) {
+    <span class="animal-card-action">Ouvrir le dossier <span aria-hidden="true">→</span></span>
+  } @else {
+    <span class="animal-card-action">Consultation</span>
+  }
+</ng-template>
