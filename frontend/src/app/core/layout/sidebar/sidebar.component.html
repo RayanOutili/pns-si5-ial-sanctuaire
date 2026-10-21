@@ -29,7 +29,7 @@
     <a [routerLink]="['/animals-list']" [queryParams]="{ role: role.id }" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: true }" class="sidebar-link"
       ><app-icon name="paw" /><span>Animaux</span></a
     >
-    <a href="#" class="sidebar-link"
+    <a [routerLink]="['/enclosures-list']" [queryParams]="{ role: role.id }" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: true }" class="sidebar-link"
       ><app-icon name="trees" /><span>Habitats</span></a
     >
     <a href="#" class="sidebar-link"

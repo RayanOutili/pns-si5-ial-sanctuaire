@@ -2,20 +2,59 @@
   <div class="page-heading">
     <div>
       <h1 class="page-title">Direction et gestion</h1>
-      <p class="page-subtitle">48 animaux sur 60 places · 12 enclos · 18 comptes · 3 alertes actives · 1 capteur muet</p>
+      <p class="page-subtitle">
+        {{ animalCount }} animaux sur {{ capacity }} places ·
+        {{ enclosures.length }} enclos · {{ alerts.length }} alertes actives ·
+        {{ sensorCount }} capteurs
+      </p>
     </div>
-    <button type="button" class="btn btn-outline"><app-icon name="calendarDays" [size]="16" />Octobre 2026</button>
+    <button type="button" class="btn btn-outline">
+      <app-icon name="calendarDays" [size]="16" />Octobre 2026
+    </button>
   </div>
 
   <section class="indicator-row">
-    <div class="indicator-card"><span class="indicator-label">Enclos actifs</span><span class="indicator-value">12</span><span class="indicator-note">10 conformes · 2 demandent intervention</span></div>
-    <div class="indicator-card"><span class="indicator-label">Places occupées</span><span class="indicator-value">48 / 60</span><span class="indicator-note">80 % de capacité utilisée</span></div>
-    <div class="indicator-card"><span class="indicator-label">Alertes actives</span><span class="indicator-value tone-warning">3</span><span class="indicator-note tone-warning">2 habitat · 1 médicale</span></div>
-    <div class="indicator-card"><span class="indicator-label">Capteurs muets</span><span class="indicator-value tone-danger">1</span><span class="indicator-note tone-danger">C04 · État inconnu</span></div>
+    <div class="indicator-card">
+      <span class="indicator-label">Enclos actifs</span
+      ><span class="indicator-value">{{ enclosures.length }}</span
+      ><span class="indicator-note"
+        >{{ enclosures.length - alerts.length }} sans alerte ·
+        {{ alerts.length }} à surveiller</span
+      >
+    </div>
+    <div class="indicator-card">
+      <span class="indicator-label">Places occupées</span
+      ><span class="indicator-value">{{ animalCount }} / {{ capacity }}</span
+      ><span class="indicator-note"
+        >{{
+          capacity ? ((animalCount / capacity) * 100 | number: "1.0-0") : 0
+        }}
+        % de capacité utilisée</span
+      >
+    </div>
+    <div class="indicator-card">
+      <span class="indicator-label">Alertes actives</span
+      ><span class="indicator-value tone-warning">{{ alerts.length }}</span
+      ><span class="indicator-note tone-warning"
+        >Issues du monitoring backend</span
+      >
+    </div>
+    <div class="indicator-card">
+      <span class="indicator-label">Capteurs installés</span
+      ><span class="indicator-value tone-danger">{{ sensorCount }}</span
+      ><span class="indicator-note tone-danger"
+        >État de disponibilité non exposé</span
+      >
+    </div>
   </section>
 
-  <app-direction-trends [occupancy]="occupancy" />
-  <app-direction-enclosures [enclosures]="enclosures" />
+  <app-direction-trends
+    [occupancy]="occupancy"
+    [animalCount]="animalCount"
+    [capacity]="capacity"
+    [activeIncidentCount]="alerts.length"
+  />
+  <app-direction-enclosures [enclosures]="enclosures" [animalCount]="animalCount" />
   <app-direction-alerts [alerts]="alerts" />
   <app-direction-management />
 </app-layout>

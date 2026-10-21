@@ -9,4 +9,11 @@ import type { TrendItem } from "../../mocks/direction.mock";
 })
 export class DirectionTrendsComponent {
   @Input({ required: true }) occupancy: TrendItem[] = [];
+  @Input() animalCount = 0;
+  @Input() capacity = 0;
+  @Input() activeIncidentCount = 0;
+
+  get occupancyPercent(): number {
+    return this.capacity ? Math.round((this.animalCount / this.capacity) * 100) : 0;
+  }
 }

@@ -1,6 +1,6 @@
 import { Component, Input } from "@angular/core";
 import { IconComponent } from "../../../../shared/ui/icon/icon.component";
-import type { DirectionAlert } from "../../mocks/direction.mock";
+import type { AlertView } from "../../../../core/models/monitoring.models";
 
 @Component({
   selector: "app-direction-alerts",
@@ -10,5 +10,5 @@ import type { DirectionAlert } from "../../mocks/direction.mock";
   styleUrl: "./direction-alerts.component.css",
 })
 export class DirectionAlertsComponent {
-  @Input({ required: true }) alerts: DirectionAlert[] = [];
+  @Input({ required: true }) alerts: AlertView[] = [];
 }

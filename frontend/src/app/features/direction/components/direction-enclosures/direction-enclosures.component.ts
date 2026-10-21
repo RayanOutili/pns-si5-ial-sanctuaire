@@ -1,5 +1,5 @@
 import { Component, Input } from "@angular/core";
-import type { Enclosure } from "../../mocks/direction.mock";
+import type { DirectionEnclosure } from "../../models/direction.models";
 
 @Component({
   selector: "app-direction-enclosures",
@@ -8,5 +8,6 @@ import type { Enclosure } from "../../mocks/direction.mock";
   styleUrl: "./direction-enclosures.component.css",
 })
 export class DirectionEnclosuresComponent {
-  @Input({ required: true }) enclosures: Enclosure[] = [];
+  @Input({ required: true }) enclosures: DirectionEnclosure[] = [];
+  @Input() animalCount = 0;
 }

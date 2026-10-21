@@ -45,6 +45,12 @@
   gap: 10px;
 }
 
+.management-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
 .management-field {
   display: flex;
   flex-direction: column;
@@ -63,4 +69,37 @@
 .management-field-value {
   font-size: 11px;
   font-weight: 600;
+}
+
+.management-field input,
+.management-field select {
+  width: 100%;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  padding: 8px;
+  background: var(--color-surface);
+  font-size: 11px;
+}
+
+.management-field input::placeholder {
+  color: var(--color-muted);
+}
+
+.management-form-footer {
+  display: flex;
+  grid-column: 1 / -1;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.management-form-footer .btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+@media (max-width: 620px) {
+  .management-form {
+    grid-template-columns: 1fr;
+  }
 }
