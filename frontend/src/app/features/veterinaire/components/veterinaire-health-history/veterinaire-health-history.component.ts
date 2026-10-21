@@ -1,5 +1,6 @@
 import { Component, Input } from "@angular/core";
-import type { MedicalHistoryEntry } from "../../mocks/veterinaire.mock";
+import type { MonitoringProfile } from "../../../../core/models/surveillance.models";
+import { history } from "../../mocks/veterinaire.mock";
 
 @Component({
   selector: "app-veterinaire-health-history",
@@ -8,5 +9,11 @@ import type { MedicalHistoryEntry } from "../../mocks/veterinaire.mock";
   styleUrl: "./veterinaire-health-history.component.css",
 })
 export class VeterinaireHealthHistoryComponent {
-  @Input({ required: true }) history: MedicalHistoryEntry[] = [];
+  @Input() profile: MonitoringProfile | null = null;
+
+  readonly fallbackHistory = history;
+
+  get temperatureThreshold(): number {
+    return this.profile?.ranges['temperature']?.max ?? 39;
+  }
 }

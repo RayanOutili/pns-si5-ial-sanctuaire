@@ -10,7 +10,7 @@
   </button>
 </div>
 <section class="indicator-row">
-  <div class="indicator-card">
+  <div class="indicator-card animals" (click)="navigateToAnimalList()">
     <span class="indicator-label">Mes animaux</span
     ><span class="indicator-value">{{ summary.animalCount }}</span
     ><span class="indicator-note">{{ summary.animalCount - summary.monitoredAnimalCount }} stables · {{ summary.monitoredAnimalCount }} sous surveillance</span>

@@ -2,12 +2,12 @@
   <article class="card">
     <div class="section-heading">
       <h2 class="section-title">Seuils d’alerte médicaux</h2>
-      <span class="section-meta">Nala uniquement</span>
+      <span class="section-meta">{{ animal?.name ?? 'Animal sélectionné' }} uniquement</span>
     </div>
     <div class="field">
       <label class="field-label" for="max-temp">Température maximale</label>
       <div class="field-input">
-        <input id="max-temp" class="bare-input" value="39,0" /><span
+        <input id="max-temp" class="bare-input" [value]="temperatureThreshold" /><span
           class="section-meta"
           >°C</span
         >
@@ -37,7 +37,7 @@
   <article class="card">
     <div class="section-heading">
       <h2 class="section-title">Saisie consultation / traitement</h2>
-      <span class="section-meta">Nala · CH-018</span>
+      <span class="section-meta">{{ animal?.name ?? 'Animal' }} · {{ animal?.id ?? 'dossier' }}</span>
     </div>
     <div class="field">
       <label class="field-label" for="event-type">Type d’événement</label
@@ -71,9 +71,9 @@
       <h2 class="section-title">Contexte de l’habitat</h2>
       <span class="section-meta">B03</span>
     </div>
-    <span class="pill pill-warning plan-pill">Humidité élevée · 82 %</span>
+    <span class="pill pill-warning plan-pill">Habitat {{ enclosure?.id ?? 'inconnu' }}</span>
     <p class="side-text">
-      Cible : 55–75 %. Aération et contrôle prévus à 10:15.
+      {{ enclosure?.name ?? 'Enclos non chargé' }} · Données de condition à confirmer.
     </p>
     <a href="#" class="link-action">Voir la Bambouseraie →</a>
   </article>

@@ -18,7 +18,7 @@
       <a
         [routerLink]="index === 0 ? role.path : null"
         routerLinkActive="is-active"
-        [routerLinkActiveOptions]="{ exact: true }"
+        [routerLinkActiveOptions]="{ exact: false }"
         class="sidebar-link sidebar-link-primary"
         ><app-icon [name]="link.icon" /><span>{{ link.label }}</span></a
       >
@@ -26,7 +26,7 @@
   </nav>
   <nav class="sidebar-group">
     <div class="sidebar-section-label">LE REFUGE</div>
-    <a href="#" class="sidebar-link"
+    <a [routerLink]="['/animals-list']" [queryParams]="{ role: role.id }" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: true }" class="sidebar-link"
       ><app-icon name="paw" /><span>Animaux</span></a
     >
     <a href="#" class="sidebar-link"

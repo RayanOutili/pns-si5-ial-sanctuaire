@@ -21,7 +21,7 @@
       />
       <circle cx="648" cy="22" r="4.5" class="health-marker" />
       </svg>
-    <span class="health-threshold-label">Seuil d’alerte : 39,0 °C</span>
+    <span class="health-threshold-label">Seuil d’alerte : {{ temperatureThreshold }} °C</span>
   </div>
   <div class="health-axis">
     <span>08 oct.</span><span>09 oct.</span><span>10 oct.</span
@@ -40,7 +40,7 @@
     <span class="section-meta">6 événements · depuis l’arrivée</span>
   </div>
   <ul class="timeline">
-    @for (entry of history; track entry.date) {
+    @for (entry of fallbackHistory; track entry.date) {
       <li class="timeline-item">
         <span class="timeline-date">{{ entry.date }}</span>
         <div class="timeline-body">

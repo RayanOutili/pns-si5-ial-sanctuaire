@@ -5,7 +5,9 @@ import { tasks } from '../mocks/soigneur.mock';
 
 @Injectable({ providedIn: 'root' })
 export class SoigneurWorkPlanService {
-  loadTasks(): Observable<FieldTask[]> {
-    return of(tasks.map((task) => ({ ...task, completed: false })));
-  }
+    // TODO: Consider changing the implementation to fetch tasks from an API endpoint instead of using mock data.
+    loadTasks(): Observable<FieldTask[]> {
+        return of(tasks.map((task) => ({ ...task, completed: false })));
+    }
+
 }

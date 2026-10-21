@@ -17,4 +17,8 @@ export class RegistryApiService {
   listAnimals(): Observable<AnimalView[]> {
     return this.http.get<AnimalView[]>(`${this.baseUrl}/animaux`);
   }
+
+  getAnimal(animalId: string): Observable<AnimalView> {
+    return this.http.get<AnimalView>(`${this.baseUrl}/animaux/${animalId}`);
+  }
 }

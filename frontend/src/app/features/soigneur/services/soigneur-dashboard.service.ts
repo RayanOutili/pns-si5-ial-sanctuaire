@@ -36,16 +36,17 @@ export class SoigneurDashboardService {
   private toHabitat(enclosure: EnclosureView, animals: AnimalView[], alerts: AlertView[]): HabitatView {
     const occupants = animals.filter((animal) => animal.enclosureId === enclosure.id);
     const names = occupants.map((animal) => animal.name).join(', ');
-    const fallback = habitats.find((habitat) => habitat.code === enclosure.id);
     const enclosureAlerts = alerts.filter((alert) => alert.subject.type === 'ENCLOSURE' && alert.subject.id === enclosure.id);
     const animalAlerts = alerts.filter((alert) => occupants.some((animal) => alert.subject.type === 'ANIMAL' && alert.subject.id === animal.id));
     const hasAlerts = enclosureAlerts.length > 0 || animalAlerts.length > 0;
 
+
+    // TODO: Consider implementing 'next' field based on tasks related to this habitat, or remove it if not applicable.
     return {
       code: enclosure.id,
       name: enclosure.name,
       status: hasAlerts ? 'Intervention attendue' : 'Suivi normal',
-      image: fallback?.image ?? '',
+      image: '',
       summary: `${occupants.length} animal${occupants.length > 1 ? 'x' : ''}${names ? ` · ${names}` : ''}`,
       health: animalAlerts.length > 0
         ? { label: `${animalAlerts.length} alerte${animalAlerts.length > 1 ? 's' : ''} animale${animalAlerts.length > 1 ? 's' : ''}`, tone: 'danger' }
@@ -53,7 +54,7 @@ export class SoigneurDashboardService {
       condition: enclosureAlerts.length > 0
         ? { label: `${enclosureAlerts.length} alerte${enclosureAlerts.length > 1 ? 's' : ''} de condition`, tone: 'warning' }
         : { label: 'Aucune alerte de condition', tone: 'success' },
-      next: fallback?.next ?? 'Aucune tâche planifiée',
+      next: 'Aucune tâche planifiée',
     };
   }
 
