@@ -1,0 +1,122 @@
+.identite {
+  align-items: center;
+}
+
+.badges {
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-end;
+}
+
+.retour {
+  margin-bottom: -8px;
+}
+
+.gauche {
+  transform: rotate(180deg);
+}
+
+.haut {
+  align-items: flex-start;
+}
+
+.journal {
+  gap: 4px;
+}
+
+.entree {
+  display: flex;
+  gap: 20px;
+  padding: 14px 0;
+}
+
+.entree + .entree {
+  border-top: 1px solid var(--trait-doux);
+}
+
+.date {
+  width: 64px;
+  flex: none;
+}
+
+.texte-entree {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.signalement {
+  background: var(--accent-or-clair);
+  color: var(--statut-attention);
+}
+
+.signalement .main {
+  color: var(--encre-principale);
+}
+
+.traitement {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.traitement + .traitement {
+  border-top: 1px solid var(--trait-doux);
+  padding-top: 16px;
+}
+
+.avancement {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--fond-brume);
+  overflow: hidden;
+}
+
+.avancement i {
+  display: block;
+  height: 100%;
+  background: var(--action-violet);
+  border-radius: 5px;
+}
+
+.valeurs,
+.champs {
+  display: flex;
+  background: var(--fond-page);
+  border-radius: 16px;
+}
+
+.valeurs > div {
+  flex: 1;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.champs {
+  background: none;
+  gap: 8px;
+}
+
+.champs .champ {
+  flex: 1;
+  min-width: 0;
+}
+
+.champs input {
+  width: 100%;
+}
+
+.seuils {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
