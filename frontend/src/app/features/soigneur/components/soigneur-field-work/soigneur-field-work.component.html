@@ -2,11 +2,11 @@
   <article class="card">
     <div class="section-heading">
       <h2 class="section-title">Ma tournée</h2>
-      <span class="section-meta">Aujourd’hui · 5 tâches à faire</span>
+      <span class="section-meta">Aujourd’hui · {{ pendingTaskCount }} tâches à faire</span>
     </div>
     <div class="record-tabs">
-      <span class="pill pill-success">À faire · 5</span
-      ><span class="pill">Terminées · 7</span>
+      <span class="pill pill-success">À faire · {{ pendingTaskCount }}</span
+      ><span class="pill">Terminées · {{ completedTaskCount }}</span>
     </div>
     <ul class="task-list">
       @for (task of tasks; track task.time) {
@@ -29,30 +29,20 @@
   <article class="card">
     <div class="section-heading">
       <h2 class="section-title">À traiter sur le terrain</h2>
-      <span class="section-meta">3 alertes</span>
+      <span class="section-meta">{{ alerts.length }} alertes</span>
     </div>
-    <div class="field-alert field-alert-danger">
-      <app-icon name="triangleAlert" color="var(--color-danger)" />
-      <div class="field-alert-body">
-        <div class="alert-row-title">B03 · Nala · température élevée</div>
-        <div class="alert-row-detail tone-danger">
-          39,2 °C · Dr Inès Moreau prévenue
+    @for (alert of alerts; track alert.id) {
+      <div class="field-alert" [class.field-alert-danger]="alert.kind === 'OUT_OF_NORMAL_RANGE'" [class.field-alert-warning]="alert.kind === 'ON_SITE_CHECK'">
+        <app-icon name="triangleAlert" [color]="alert.kind === 'OUT_OF_NORMAL_RANGE' ? 'var(--color-danger)' : 'var(--color-warning)'" />
+        <div class="field-alert-body">
+          <div class="alert-row-title">{{ alert.subject.type }} · {{ alert.subject.id }}</div>
+          <div class="alert-row-detail" [class.tone-danger]="alert.kind === 'OUT_OF_NORMAL_RANGE'" [class.tone-warning]="alert.kind === 'ON_SITE_CHECK'">
+            {{ alert.value }} {{ alert.unit }} · {{ alert.reason }}
+          </div>
+          <div class="alert-row-owner">Depuis {{ alert.raisedAt | date: 'HH:mm' }}</div>
+          <span class="pill">{{ alert.status }}</span>
         </div>
-        <div class="alert-row-owner">
-          Depuis 09:15 · Observation prioritaire avant 10:00
-        </div>
-        <span class="pill pill-warning">Attribuée</span>
       </div>
-    </div>
-    <div class="field-alert field-alert-warning">
-      <app-icon name="triangleAlert" color="var(--color-warning)" />
-      <div class="field-alert-body">
-        <div class="alert-row-title">B03 · Humidité trop élevée</div>
-        <div class="alert-row-detail tone-warning">82 % · cible 55–75 %</div>
-        <div class="alert-row-owner">Depuis 08:50 · Aérer puis recontrôler</div>
-        <span class="pill">À traiter</span
-        ><button type="button" class="btn btn-soft">Prendre en charge</button>
-      </div>
-    </div>
+    }
   </article>
 </section>

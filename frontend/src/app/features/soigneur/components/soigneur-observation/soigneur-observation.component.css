@@ -5,9 +5,15 @@
   gap: 8px;
 }
 
+.record-tabs .pill {
+  border: 0;
+  cursor: pointer;
+}
+
 .record-details {
   display: flex;
   flex-direction: column;
+  margin-top: 12px;
   gap: 12px;
 }
 
@@ -31,6 +37,21 @@
   gap: 2px;
 }
 
+.record-field-value select,
+.record-field-value textarea {
+  width: 100%;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  padding: 8px 10px;
+  color: inherit;
+  background: var(--color-surface);
+  font: inherit;
+}
+
+.record-field-value textarea {
+  resize: vertical;
+}
+
 .record-field-main {
   font-size: 13px;
   font-weight: 500;
@@ -45,4 +66,9 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+}
+
+.record-footer .btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }

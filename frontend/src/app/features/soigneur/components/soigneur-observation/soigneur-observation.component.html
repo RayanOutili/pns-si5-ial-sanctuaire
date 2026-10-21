@@ -1,1 +1,63 @@
-<section class="card"><div class="section-heading"><h2 class="section-title">Saisir une observation ou un repas</h2><span class="section-meta">Nouvelle saisie</span></div><div class="record-tabs"><span class="pill pill-success">Observation</span><span class="pill">Repas</span></div><div class="record-details"><div class="record-field"><span class="record-field-label">Enclos</span><div class="record-field-value"><span class="record-field-main">B03 · Bambouseraie</span><span class="record-field-hint">3 pandas roux · Nala, Tao, Luma</span></div></div><div class="record-field"><span class="record-field-label">Animal</span><div class="record-field-value"><span class="record-field-main">Nala</span><span class="record-field-hint">Panda roux · température élevée</span></div></div><div class="record-field"><span class="record-field-label">Type</span><div class="record-field-value"><span class="record-field-main">Observation</span><span class="record-field-hint">Suivi respiratoire et température</span></div></div><div class="record-field"><span class="record-field-label">Note</span><div class="record-field-value"><span class="record-field-main">Respiration légèrement accélérée. Nala reste calme.</span><span class="record-field-hint">Observation saisie par Camille Laurent</span></div></div></div><div class="record-footer"><span class="section-meta">Enregistrement préparé</span><button type="button" class="btn">Enregistrer</button></div></section>
+<section class="card">
+	<div class="section-heading">
+		<h2 class="section-title">Saisir une observation ou un repas</h2>
+		<span class="section-meta">Nouvelle saisie</span>
+	</div>
+
+	<form (ngSubmit)="saveObservation()" #observationForm="ngForm">
+		<div class="record-tabs" role="tablist" aria-label="Type de saisie">
+			<button type="button" class="pill" [class.pill-success]="observation.type === 'Observation'" role="tab" [attr.aria-selected]="observation.type === 'Observation'" (click)="selectType('Observation')">Observation</button>
+			<button type="button" class="pill" [class.pill-success]="observation.type === 'Repas'" role="tab" [attr.aria-selected]="observation.type === 'Repas'" (click)="selectType('Repas')">Repas</button>
+		</div>
+
+		<div class="record-details">
+			<div class="record-field">
+				<label class="record-field-label" for="habitat">Enclos</label>
+				<div class="record-field-value">
+					<select id="habitat" name="habitat" [(ngModel)]="observation.habitat" required>
+							@for (enclosure of enclosures; track enclosure.id) {
+								<option [value]="enclosure.id">{{ enclosure.id }} · {{ enclosure.name }}</option>
+							}
+					</select>
+						<span class="record-field-hint">{{ selectedEnclosureAnimalCount }} animal{{ selectedEnclosureAnimalCount > 1 ? 'x' : '' }} dans cet enclos</span>
+				</div>
+			</div>
+
+			<div class="record-field">
+				<label class="record-field-label" for="animal">Animal</label>
+				<div class="record-field-value">
+					<select id="animal" name="animal" [(ngModel)]="observation.animal" required>
+							@for (animal of animals; track animal.id) {
+								<option [value]="animal.name">{{ animal.name }}</option>
+							}
+					</select>
+						<span class="record-field-hint">Animal sélectionné dans le registre</span>
+				</div>
+			</div>
+
+			<div class="record-field">
+				<label class="record-field-label" for="type">Type</label>
+				<div class="record-field-value">
+					<select id="type" name="type" [(ngModel)]="observation.type" required>
+						<option value="Observation">Observation</option>
+						<option value="Repas">Repas</option>
+					</select>
+					<span class="record-field-hint">Suivi respiratoire et température</span>
+				</div>
+			</div>
+
+			<div class="record-field">
+				<label class="record-field-label" for="note">Note</label>
+				<div class="record-field-value">
+					<textarea id="note" name="note" rows="3" [(ngModel)]="observation.note" required></textarea>
+					<span class="record-field-hint">Observation saisie par Camille Laurent</span>
+				</div>
+			</div>
+		</div>
+
+		<div class="record-footer">
+			<!-- <span class="section-meta" aria-live="polite">{{ saved ? 'Observation enregistrée' : 'Enregistrement préparé' }}</span> -->
+			<button type="submit" class="btn" [disabled]="observationForm.invalid">Enregistrer</button>
+		</div>
+	</form>
+</section>

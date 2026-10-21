@@ -1,2 +1,37 @@
-<div class="page-heading"><div><h1 class="page-title">Ma journée au refuge</h1><p class="page-subtitle">3 habitats sous votre responsabilité · 11 animaux à accompagner</p></div><button type="button" class="btn"><app-icon name="plus" [size]="16" color="#fff" />Saisir une observation</button></div>
-<section class="indicator-row"><div class="indicator-card"><span class="indicator-label">Mes animaux</span><span class="indicator-value">11</span><span class="indicator-note">10 stables · 1 sous surveillance</span></div><div class="indicator-card"><span class="indicator-label">Tournée du jour</span><span class="indicator-value">7 / 12</span><span class="indicator-note">Tâches terminées · 5 restantes</span></div><div class="indicator-card"><span class="indicator-label">État de mes habitats</span><span class="indicator-value tone-warning">1 / 3</span><span class="indicator-note tone-warning">Conforme · 2 interventions attendues</span></div><div class="indicator-card"><span class="indicator-label">Alertes de mon secteur</span><span class="indicator-value tone-warning">3</span><span class="indicator-note tone-warning">1 médicale · 2 opérationnelles</span></div></section>
+<div class="page-heading">
+  <div>
+    <h1 class="page-title">Ma journée au refuge</h1>
+    <p class="page-subtitle">
+      {{ summary.habitatCount }} habitats sous votre responsabilité · {{ summary.animalCount }} animaux à accompagner
+    </p>
+  </div>
+  <button type="button" class="btn">
+    <app-icon name="plus" [size]="16" color="#fff" />Saisir une observation
+  </button>
+</div>
+<section class="indicator-row">
+  <div class="indicator-card">
+    <span class="indicator-label">Mes animaux</span
+    ><span class="indicator-value">{{ summary.animalCount }}</span
+    ><span class="indicator-note">{{ summary.animalCount - summary.monitoredAnimalCount }} stables · {{ summary.monitoredAnimalCount }} sous surveillance</span>
+  </div>
+  <div class="indicator-card">
+    <span class="indicator-label">Tournée du jour</span
+    ><span class="indicator-value">{{ summary.completedTaskCount }} / {{ summary.taskCount }}</span
+    ><span class="indicator-note">Tâches terminées · {{ summary.taskCount - summary.completedTaskCount }} restantes</span>
+  </div>
+  <div class="indicator-card">
+    <span class="indicator-label">État de mes habitats</span
+    ><span class="indicator-value tone-warning">{{ summary.habitatCount - summary.activeHabitatCount }} / {{ summary.habitatCount }}</span
+    ><span class="indicator-note tone-warning"
+      >Conformes · {{ summary.activeHabitatCount }} interventions attendues</span
+    >
+  </div>
+  <div class="indicator-card">
+    <span class="indicator-label">Alertes de mon secteur</span
+    ><span class="indicator-value tone-warning">{{ summary.activeAlertCount }}</span
+    ><span class="indicator-note tone-warning"
+      >{{ summary.outOfNormalRangeAlertCount }} hors plage · {{ summary.onSiteCheckAlertCount }} à vérifier sur place</span
+    >
+  </div>
+</section>

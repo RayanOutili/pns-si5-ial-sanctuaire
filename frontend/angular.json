@@ -29,6 +29,9 @@
         },
         "serve": {
           "builder": "@angular-devkit/build-angular:dev-server",
+          "options": {
+            "proxyConfig": "proxy.conf.json"
+          },
           "configurations": {
             "production": { "buildTarget": "zoon-frontend:build:production" },
             "development": { "buildTarget": "zoon-frontend:build:development" }

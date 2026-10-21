@@ -1,6 +1,6 @@
 import { Component, Input } from "@angular/core";
 import { IconComponent } from "../../../../shared/ui/icon/icon.component";
-import type { HabitatMock } from "../../mocks/soigneur.mock";
+import type { HabitatView } from "../../models/soigneur.models";
 
 @Component({
   selector: "app-soigneur-habitats",
@@ -10,5 +10,5 @@ import type { HabitatMock } from "../../mocks/soigneur.mock";
   styleUrl: "./soigneur-habitats.component.css",
 })
 export class SoigneurHabitatsComponent {
-  @Input({ required: true }) habitats: HabitatMock[] = [];
+  @Input({ required: true }) habitats: HabitatView[] = [];
 }
