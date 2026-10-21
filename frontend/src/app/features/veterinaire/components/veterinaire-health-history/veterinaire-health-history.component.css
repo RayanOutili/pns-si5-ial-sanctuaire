@@ -1,0 +1,105 @@
+:host { display: contents; }
+
+.health-summary {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.health-value {
+  font-size: 29px;
+  font-weight: 600;
+}
+
+.health-range {
+  margin-left: auto;
+}
+
+.health-chart {
+  position: relative;
+  height: 100px;
+}
+
+.health-chart-svg {
+  width: 100%;
+  height: 100%;
+}
+
+.health-threshold {
+  stroke: var(--color-danger);
+  stroke-dasharray: 5 5;
+}
+
+.health-curve {
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-width: 2.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.health-marker {
+  fill: var(--color-danger);
+  stroke: #fff;
+  stroke-width: 2;
+}
+
+.health-threshold-label {
+  position: absolute;
+  top: 8px;
+  right: 40%;
+  font-size: 10px;
+  color: var(--color-danger);
+}
+
+.health-axis,
+.health-vitals {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9px;
+  color: var(--color-muted);
+}
+
+.health-vitals {
+  font-size: 11px;
+}
+
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline-item {
+  display: flex;
+  gap: 24px;
+}
+
+.timeline-date {
+  flex-shrink: 0;
+  width: 90px;
+  font-size: 9px;
+  color: var(--color-muted);
+}
+
+.timeline-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.timeline-title {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.timeline-text {
+  font-size: 10px;
+  color: var(--color-muted);
+}
+
+.timeline-author {
+  font-size: 9px;
+  color: var(--color-primary);
+}

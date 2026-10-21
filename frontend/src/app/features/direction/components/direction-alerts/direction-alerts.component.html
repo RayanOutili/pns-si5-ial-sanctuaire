@@ -1,0 +1,26 @@
+<section class="card alerts-panel">
+  <div class="section-heading">
+    <h2 class="section-title">Alertes et capteurs</h2>
+    <span class="section-meta">3 actives · 1 muet</span>
+  </div>
+  @for (alert of alerts; track alert.title) {
+    <div class="alert-row">
+      <app-icon
+        [name]="alert.icon"
+        [color]="'var(--color-' + alert.tone + ')'"
+      />
+      <div class="alert-row-body">
+        <div class="alert-row-title">{{ alert.title }}</div>
+        <div class="alert-row-detail" [class]="'tone-' + alert.tone">
+          {{ alert.detail }}
+        </div>
+        <div class="alert-row-owner">{{ alert.owner }}</div>
+      </div>
+      <span
+        class="pill"
+        [class]="alert.tone === 'danger' ? 'pill-danger' : 'pill-warning'"
+        >{{ alert.tone === "danger" ? "Médicale" : "Habitat" }}</span
+      >
+    </div>
+  }
+</section>

@@ -1,0 +1,52 @@
+<section class="trend-row">
+  <article class="card">
+    <div class="section-heading">
+      <h2 class="section-title">Tendances d’occupation</h2>
+      <span class="section-meta">Mai — octobre 2026</span>
+    </div>
+    <div class="trend-summary">
+      <span class="trend-total">48 animaux</span
+      ><span class="indicator-note">80 % de capacité</span
+      ><span class="pill trend-range">6 derniers mois</span>
+    </div>
+    <div class="trend-chart">
+      @for (item of occupancy; track item.month) {
+        <div class="trend-column">
+          <span class="trend-value">{{ item.value }}</span>
+          <div
+            class="trend-bar"
+            [class.trend-bar-primary]="$last"
+            [style.height.%]="(item.value / 48) * 100"
+          ></div>
+          <span class="trend-month">{{ item.month }}</span>
+        </div>
+      }
+    </div>
+    <p class="trend-footnote">
+      Capacité d’accueil : 60 places · 48 animaux actuellement suivis
+    </p>
+  </article>
+  <article class="card">
+    <div class="section-heading">
+      <h2 class="section-title">Tendances d’incidents</h2>
+      <span class="section-meta">Mai — octobre 2026</span>
+    </div>
+    <div class="trend-summary">
+      <span class="trend-total">28 incidents</span
+      ><span class="indicator-note tone-warning">3 actifs aujourd’hui</span
+      ><span class="pill trend-range">6 derniers mois</span>
+    </div>
+    <div class="trend-chart">
+      @for (item of occupancy; track item.month) {
+        <div class="trend-column">
+          <span class="trend-value">{{ item.value / 6 }}</span>
+          <div
+            class="trend-bar trend-bar-warning"
+            [style.height.%]="(item.value / 48) * 100"
+          ></div>
+          <span class="trend-month">{{ item.month }}</span>
+        </div>
+      }
+    </div>
+  </article>
+</section>

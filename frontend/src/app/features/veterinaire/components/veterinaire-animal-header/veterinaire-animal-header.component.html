@@ -1,0 +1,36 @@
+<section class="animal-summary">
+  <img
+    class="animal-portrait"
+    src="https://api.builder.io/api/v1/image/assets/TEMP/7f6a4e086d0986f1c4039e99bb19f797052b7c32?width=380"
+    alt="Nala, panda roux"
+  />
+  <div class="animal-identity">
+    <div class="section-heading">
+      <div class="animal-name-row">
+        <span class="animal-name">Nala</span
+        ><span class="page-subtitle">Panda roux · Ailurus fulgens</span>
+      </div>
+      <span class="pill pill-success">En danger · EN</span>
+    </div>
+    <p class="animal-facts">
+      Femelle · 3 ans · 4,8 kg · Habitat B03 — Bambouseraie
+    </p>
+    <div class="animal-tags">
+      <span class="pill pill-warning">Sous surveillance</span
+      ><span class="pill">Arrivée le 22 sept. 2026</span>
+    </div>
+    <hr class="divider" />
+    <div class="rehab-steps">
+      <span class="section-meta">Parcours de réhabilitation</span>
+      @for (step of steps; track step; let index = $index) {
+        <span
+          class="section-meta"
+          [class.tone-success]="index === 0"
+          [class.pill]="index === 1"
+          [class.pill-success]="index === 1"
+          >{{ step }}</span
+        >
+      }
+    </div>
+  </div>
+</section>

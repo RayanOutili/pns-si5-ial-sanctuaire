@@ -1,0 +1,48 @@
+:host { display: contents; }
+
+.record-tabs {
+  display: flex;
+  gap: 8px;
+}
+
+.record-details {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.record-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.record-field-label {
+  width: 120px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.record-field-value {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.record-field-main {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.record-field-hint {
+  font-size: 10px;
+  color: var(--color-muted);
+}
+
+.record-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}

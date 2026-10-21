@@ -1,0 +1,18 @@
+@media (max-width: 800px) {
+  .sidebar {
+    position: static;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    gap: 16px;
+    padding: 16px;
+  }
+
+  .topbar {
+    padding: 0 20px;
+  }
+
+  .topbar-date {
+    display: none;
+  }
+}

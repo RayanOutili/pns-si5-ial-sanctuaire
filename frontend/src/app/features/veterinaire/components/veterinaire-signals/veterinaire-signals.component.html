@@ -1,0 +1,43 @@
+<section class="alert-banner">
+  <app-icon name="triangleAlert" [size]="20" color="var(--color-danger)" />
+  <div class="alert-banner-body">
+    <div class="alert-row-title tone-danger">
+      Température au-dessus du seuil · 39,2 °C à 09:15 (seuil &gt; 39,0 °C)
+    </div>
+    <div class="alert-banner-detail">
+      Signalée par Camille Laurent · Soigneur informé à 09:25 · Contrôle
+      clinique prévu à 10:00
+    </div>
+  </div>
+  <span class="pill pill-danger">Prise en charge</span>
+</section>
+<section class="card">
+  <div class="section-heading">
+    <h2 class="section-title">Notifications de mesures anormales</h2>
+    <span class="section-meta">2 signaux actifs</span>
+  </div>
+  <div class="signal-card signal-card-danger">
+    <span class="pill pill-warning">Température</span>
+    <div class="signal-body">
+      <div class="alert-row-title tone-danger">
+        39,2 °C à 09:15 · seuil dépassé
+      </div>
+      <div class="alert-banner-detail">
+        Signalée par Camille Laurent · Contrôle clinique prévu à 10:00
+      </div>
+    </div>
+    <span class="pill pill-danger">Prise en charge</span>
+  </div>
+  <div class="signal-card signal-card-warning">
+    <span class="pill pill-warning">Humidité</span>
+    <div class="signal-body">
+      <div class="alert-row-title tone-warning">
+        Humidité B03 à 82 % · cible 55–75 %
+      </div>
+      <div class="signal-detail-warning">
+        Contrôle prévu à 10:15 par Camille Laurent
+      </div>
+    </div>
+    <span class="pill pill-warning">À surveiller</span>
+  </div>
+</section>

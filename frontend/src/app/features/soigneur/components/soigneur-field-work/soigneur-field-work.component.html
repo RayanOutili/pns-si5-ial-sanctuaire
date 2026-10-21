@@ -1,0 +1,58 @@
+<section class="field-row">
+  <article class="card">
+    <div class="section-heading">
+      <h2 class="section-title">Ma tournée</h2>
+      <span class="section-meta">Aujourd’hui · 5 tâches à faire</span>
+    </div>
+    <div class="record-tabs">
+      <span class="pill pill-success">À faire · 5</span
+      ><span class="pill">Terminées · 7</span>
+    </div>
+    <ul class="task-list">
+      @for (task of tasks; track task.time) {
+        <li class="task-item">
+          <input type="checkbox" [attr.aria-label]="task.title" /><span
+            class="task-time"
+            >{{ task.time }}</span
+          >
+          <div class="task-body">
+            <div class="task-title">{{ task.title }}</div>
+            <div class="task-meta">{{ task.meta }}</div>
+          </div>
+          <span class="pill" [class.pill-danger]="task.priority">{{
+            task.priority ? "Prioritaire" : "À faire"
+          }}</span>
+        </li>
+      }
+    </ul>
+  </article>
+  <article class="card">
+    <div class="section-heading">
+      <h2 class="section-title">À traiter sur le terrain</h2>
+      <span class="section-meta">3 alertes</span>
+    </div>
+    <div class="field-alert field-alert-danger">
+      <app-icon name="triangleAlert" color="var(--color-danger)" />
+      <div class="field-alert-body">
+        <div class="alert-row-title">B03 · Nala · température élevée</div>
+        <div class="alert-row-detail tone-danger">
+          39,2 °C · Dr Inès Moreau prévenue
+        </div>
+        <div class="alert-row-owner">
+          Depuis 09:15 · Observation prioritaire avant 10:00
+        </div>
+        <span class="pill pill-warning">Attribuée</span>
+      </div>
+    </div>
+    <div class="field-alert field-alert-warning">
+      <app-icon name="triangleAlert" color="var(--color-warning)" />
+      <div class="field-alert-body">
+        <div class="alert-row-title">B03 · Humidité trop élevée</div>
+        <div class="alert-row-detail tone-warning">82 % · cible 55–75 %</div>
+        <div class="alert-row-owner">Depuis 08:50 · Aérer puis recontrôler</div>
+        <span class="pill">À traiter</span
+        ><button type="button" class="btn btn-soft">Prendre en charge</button>
+      </div>
+    </div>
+  </article>
+</section>

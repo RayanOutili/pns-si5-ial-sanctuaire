@@ -1,0 +1,10 @@
+<div class="app-shell">
+  <app-sidebar [role]="role" />
+  <div class="workspace">
+    <app-topbar [searchPlaceholder]="searchPlaceholder" />
+    <main class="page-content">
+      <ng-content />
+      <footer class="page-footer">Dernière mise à jour : 09:40</footer>
+    </main>
+  </div>
+</div>
