@@ -26,3 +26,8 @@ management:
         health: sante
       exposure:
         include: health
+
+
+jwt:
+  secret: ${JWT_SECRET}
+  expiration: ${JWT_EXPIRATION:604800000} #1semaine par défaut
