@@ -1,11 +1,15 @@
 package sanctuary.backend.monitoring.domain;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
 /** une alerte dit qu'une règle n'est pas respectée et elle a son propre cycle de vie */
 public class Alert {
+
+    // grandeur conventionnelle de l'alerte de la télémétrie qui ne mesure rien
+    public static final String TELEMETRY_QUANTITY = "heartbeat";
 
     private final UUID id;
     private final Subject subject;
@@ -60,6 +64,22 @@ public class Alert {
                 measurement.recordedAt(), AlertStatus.OPEN, null);
     }
 
+    // la télémétrie ne donne plus signe de vie donc plus aucune mesure n'arrive
+    public static Alert telemetrySilent(Duration silentFor, Instant at) {
+        return new Alert(UUID.randomUUID(), Subject.TELEMETRY, TELEMETRY_QUANTITY, AlertKind.TELEMETRY_SILENT,
+                silentFor.toSeconds(), "s", "aucun battement de la télémétrie depuis " + describe(silentFor),
+                at, AlertStatus.OPEN, null);
+    }
+
+    // un capteur n'envoie plus rien depuis bien plus longtemps que sa fréquence attendue
+    public static Alert sensorSilent(String deviceId, String quantity, Duration silentFor, Duration expected,
+                                     Instant at) {
+        return new Alert(UUID.randomUUID(), Subject.sensor(deviceId), quantity, AlertKind.SENSOR_SILENT,
+                silentFor.toSeconds(), "s", "le capteur " + deviceId + " n'a rien envoyé depuis "
+                + describe(silentFor) + " alors qu'il envoie normalement toutes les " + describe(expected),
+                at, AlertStatus.OPEN, null);
+    }
+
     // quelqu'un de l'équipe s'en occupe et on garde qui et quand
     public void acknowledge(String by, Instant at) {
         if (status != AlertStatus.OPEN) {
@@ -84,6 +104,25 @@ public class Alert {
         String someone = requireSomeone(by);
         resolve(at);
         resolvedBy = someone;
+    }
+
+    // une durée lisible par l'équipe comme 2 min 10 s
+    static String describe(Duration duration) {
+        long total = duration.toSeconds();
+        long hours = total / 3600;
+        long minutes = total % 3600 / 60;
+        long seconds = total % 60;
+        StringBuilder text = new StringBuilder();
+        if (hours > 0) {
+            text.append(hours).append(" h ");
+        }
+        if (minutes > 0 || hours > 0 && seconds > 0) {
+            text.append(minutes).append(" min ");
+        }
+        if (seconds > 0 || total == 0) {
+            text.append(seconds).append(" s ");
+        }
+        return text.toString().trim();
     }
 
     private static String requireSomeone(String by) {

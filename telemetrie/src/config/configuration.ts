@@ -1,5 +1,11 @@
 import { join } from 'path';
 
+// une valeur absente ou invalide redonne la valeur par défaut
+function positiveInt(raw: string | undefined, fallback: number): number {
+  const value = parseInt(raw ?? '', 10);
+  return Number.isFinite(value) && value > 0 ? value : fallback;
+}
+
 // Toute la configuration vient des variables d'environnement, avec des valeurs
 // par défaut adaptées au développement local.
 export default () => ({
@@ -13,6 +19,10 @@ export default () => ({
     // compte du ms sur le broker et vide tant que le broker accepte les connexions anonymes
     username: process.env.MQTT_USERNAME,
     password: process.env.MQTT_PASSWORD,
+  },
+  heartbeat: {
+    // un battement de cœur toutes les 30 secondes par défaut
+    intervalSeconds: positiveInt(process.env.HEARTBEAT_INTERVAL_SECONDS, 30),
   },
   database: {
     host: process.env.MEASUREMENTS_DB_HOST ?? 'localhost',
