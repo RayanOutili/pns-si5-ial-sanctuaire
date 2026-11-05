@@ -3,18 +3,35 @@
 ## Intégration continue
 
 La CI tourne sur GitHub Actions, à chaque push sur `main` et sur chaque pull request. Elle est
-décrite dans `.github/workflows/ci.yml` et lance deux jobs en parallèle, un par application.
+décrite dans `.github/workflows/ci.yml` et lance trois jobs en parallèle, un par application et
+un pour les contrats.
 
 | Job | Ce qu'il fait |
 |---|---|
 | Ms télémétrie (NestJS) | Node 22, installation des dépendances, tests Jest, build TypeScript |
 | Backend (Spring Boot) | Java 21, `./mvnw verify`, qui compile, lance les tests JUnit et construit le jar |
+| Contrats (AsyncAPI) | Node 22, validation de `contrats/asyncapi.yaml` et des schémas qu'il référence, avec `@asyncapi/cli` en version 6.2.0 |
 
 Les tests de contrat des deux applications lisent les mêmes schémas du dossier `contrats`. Si
 l'un des deux côtés change le format d'un message sans mettre le schéma à jour, sa CI échoue
 avant la fusion.
 
-Les dépendances npm et Maven sont gardées en cache entre deux exécutions.
+Le job des contrats exécute la même commande qu'on peut lancer en local :
+
+```bash
+npx -y @asyncapi/cli@6.2.0 validate contrats/asyncapi.yaml --fail-severity=warn
+```
+
+L'option `--fail-severity=warn` fait échouer le job dès le premier avertissement, pas
+seulement sur une erreur, pour que le fichier reste propre. Le job vérifie que le fichier est
+une description AsyncAPI valide et que ses références vers les schémas se résolvent. Il ne
+vérifie pas que les messages réellement publiés suivent la description : ça, ce sont les tests
+des deux applications.
+
+Les dépendances npm et Maven des deux premiers jobs sont gardées en cache entre deux exécutions.
+
+La CI ne fait pas encore tourner la pile complète, ne construit pas les images Docker et ne lance
+pas de linter.
 
 ## Façon de travailler
 
