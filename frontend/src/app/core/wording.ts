@@ -145,20 +145,31 @@ export function worstTone(alerts: Alert[]): Tone {
 }
 
 export type OwlState = 'veille' | 'alerte' | 'endormie';
+export type TelemetryState = { dernierBattement: string | null; silencieuse: boolean };
 
 // la chouette s'endort si la télémétrie se tait et s'inquiète si une alerte attend quelqu'un
-export function owlState(alerts: Alert[]): OwlState {
-  if (alerts.some((a) => a.kind === 'TELEMETRY_SILENT')) return 'endormie';
+export function owlState(alerts: Alert[], telemetry: TelemetryState | null = null): OwlState {
+  if (telemetry?.silencieuse || alerts.some((a) => a.kind === 'TELEMETRY_SILENT')) return 'endormie';
   if (alerts.some((a) => a.status === 'OPEN')) return 'alerte';
   return 'veille';
 }
 
-export function owlMessage(alerts: Alert[]): { title: string; text: string } {
-  const state = owlState(alerts);
+export function owlMessage(alerts: Alert[], telemetry: TelemetryState | null = null): { title: string; text: string } {
+  const state = owlState(alerts, telemetry);
   if (state === 'endormie') return { title: 'Hulotte s\'est endormie', text: 'La télémétrie ne donne plus signe de vie.' };
   const open = alerts.filter((a) => a.status === 'OPEN').length;
   if (state === 'alerte') {
     return { title: 'Hulotte s\'inquiète', text: `${plural(open, 'alerte attend', 'alertes attendent')} que quelqu'un s'en occupe.` };
   }
+  if (telemetry?.dernierBattement) {
+    return { title: 'Hulotte veille', text: `La télémétrie a donné signe de vie ${since(telemetry.dernierBattement)}.` };
+  }
   return { title: 'Hulotte veille', text: 'Tout ce qui est ouvert est pris en charge.' };
+}
+
+export function since(iso: string, now = new Date()): string {
+  const seconds = Math.max(0, Math.round((now.getTime() - new Date(iso).getTime()) / 1000));
+  if (seconds < 5) return 'à l\'instant';
+  if (seconds < 60) return `il y a ${seconds} secondes`;
+  return `il y a ${ago(iso, now)}`;
 }

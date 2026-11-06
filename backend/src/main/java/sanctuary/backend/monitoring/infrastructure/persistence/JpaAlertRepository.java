@@ -7,10 +7,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Repository;
 import sanctuary.backend.monitoring.domain.Alert;
+import sanctuary.backend.monitoring.domain.AlertChanged;
 import sanctuary.backend.monitoring.domain.AlertKind;
 import sanctuary.backend.monitoring.domain.AlertRepository;
 import sanctuary.backend.monitoring.domain.AlertStatus;
@@ -21,9 +23,11 @@ import sanctuary.backend.monitoring.domain.Subject;
 class JpaAlertRepository implements AlertRepository {
 
     private final AlertJpaRepository jpa;
+    private final ApplicationEventPublisher events;
 
-    JpaAlertRepository(AlertJpaRepository jpa) {
+    JpaAlertRepository(AlertJpaRepository jpa, ApplicationEventPublisher events) {
         this.jpa = jpa;
+        this.events = events;
     }
 
     @Override
@@ -60,5 +64,7 @@ class JpaAlertRepository implements AlertRepository {
     @Override
     public void save(Alert alert) {
         jpa.save(AlertEntity.from(alert));
+        // toute alerte enregistrée a changé donc on prévient les écrans ouverts
+        events.publishEvent(new AlertChanged(alert.id(), alert.status()));
     }
 }

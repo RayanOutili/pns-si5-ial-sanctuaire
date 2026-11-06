@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { SanctuaryApi } from '../../core/api/sanctuary-api.service';
+import { Watch } from '../../core/watch.service';
 import type { Alert, Animal, Enclosure, Sensor } from '../../core/api/models';
 import { SPACES } from '../../core/spaces';
 import { Names, longDate, owlMessage, owlState, plural, worstTone } from '../../core/wording';
@@ -60,6 +62,7 @@ import { StatusBadgeComponent } from '../../shared/status-badge.component';
 })
 export class AnimalRecordsComponent {
   private readonly api = inject(SanctuaryApi);
+  private readonly watch = inject(Watch);
   readonly user = SPACES.veterinaire.user;
   readonly today = longDate();
   readonly animals = signal<Animal[]>([]);
@@ -69,8 +72,8 @@ export class AnimalRecordsComponent {
   readonly unreachable = signal(false);
 
   private readonly names = computed(() => new Names(this.enclosures(), this.animals(), this.sensors()));
-  readonly owl = computed(() => owlState(this.alerts()));
-  readonly owlText = computed(() => owlMessage(this.alerts()));
+  readonly owl = computed(() => owlState(this.alerts(), this.watch.telemetry()));
+  readonly owlText = computed(() => owlMessage(this.alerts(), this.watch.telemetry()));
   private readonly animalAlerts = computed(() => this.alerts().filter((a) => a.subject.type === 'animal'));
   readonly summary = computed(() => {
     const count = new Set(this.animalAlerts().map((a) => a.subject.id)).size;
@@ -85,6 +88,8 @@ export class AnimalRecordsComponent {
   );
 
   constructor() {
+    // une alerte qui change ailleurs met l'écran à jour sans recharger
+    this.watch.alertChanges$.pipe(takeUntilDestroyed()).subscribe(() => this.api.activeAlerts().subscribe((alerts) => this.alerts.set(alerts)));
     forkJoin({ animals: this.api.animals(), enclosures: this.api.enclosures(), sensors: this.api.sensors(), alerts: this.api.activeAlerts() }).subscribe({
       next: (data) => {
         this.animals.set(data.animals);

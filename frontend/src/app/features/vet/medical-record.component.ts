@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { SanctuaryApi } from '../../core/api/sanctuary-api.service';
+import { Watch } from '../../core/watch.service';
 import type { Alert, Animal, Enclosure, JournalEntry, MedicalRecord, MonitoringProfile, Sensor, SeriesPoint, Treatment } from '../../core/api/models';
 import { SPACES } from '../../core/spaces';
 import { Names, alertTone, clock, owlState, personName, type IconName, type Tone } from '../../core/wording';
@@ -34,6 +36,7 @@ type Form = 'consultation' | 'traitement' | 'seuils' | null;
 })
 export class MedicalRecordComponent {
   private readonly api = inject(SanctuaryApi);
+  private readonly watch = inject(Watch);
   readonly user = SPACES.veterinaire.user;
   readonly animalId = signal('');
 
@@ -62,7 +65,7 @@ export class MedicalRecordComponent {
 
   readonly names = computed(() => new Names(this.enclosures(), this.animals(), this.sensors()));
   readonly myAlerts = computed(() => this.alerts().filter((a) => a.subject.type === 'animal' && a.subject.id === this.animalId()));
-  readonly owl = computed(() => owlState(this.alerts()));
+  readonly owl = computed(() => owlState(this.alerts(), this.watch.telemetry()));
   readonly weightRange = computed(() => this.profile()?.ranges['weight'] ?? null);
   readonly lastWeight = computed(() => {
     const points = this.weights();
@@ -82,6 +85,8 @@ export class MedicalRecordComponent {
   );
 
   constructor() {
+    // une alerte qui change ailleurs met l'écran à jour sans recharger
+    this.watch.alertChanges$.pipe(takeUntilDestroyed()).subscribe(() => this.api.activeAlerts().subscribe((alerts) => this.alerts.set(alerts)));
     inject(ActivatedRoute).paramMap.subscribe((params) => {
       this.animalId.set(params.get('animalId') ?? '');
       this.load();

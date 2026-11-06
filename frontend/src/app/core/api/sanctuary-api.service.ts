@@ -15,6 +15,7 @@ import type {
   Sensor,
   SeriesPoint,
 } from './models';
+import type { TelemetryState } from '../wording';
 
 const API = '/api';
 
@@ -53,6 +54,10 @@ export class SanctuaryApi {
 
   resolve(alertId: string, by: string): Observable<Alert> {
     return this.http.post<Alert>(`${API}/alertes/${alertId}/resolution`, { by });
+  }
+
+  telemetryState(): Observable<TelemetryState> {
+    return this.http.get<TelemetryState>(`${API}/surveillance/telemetrie`);
   }
 
   profile(type: string, id: string): Observable<MonitoringProfile> {

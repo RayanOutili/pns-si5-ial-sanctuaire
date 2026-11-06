@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { forkJoin } from 'rxjs';
 import { SanctuaryApi } from '../../core/api/sanctuary-api.service';
+import { Watch } from '../../core/watch.service';
 import type { Alert, Animal, Enclosure, Sensor } from '../../core/api/models';
 import {
   Names, ago, alertIcon, alertTitle, alertTone, enclosureType, longDate, owlMessage, owlState, personName, plural,
@@ -23,6 +25,7 @@ import { StatusBadgeComponent } from '../../shared/status-badge.component';
 })
 export class SanctuaryOverviewComponent {
   private readonly api = inject(SanctuaryApi);
+  private readonly watch = inject(Watch);
   readonly today = longDate();
   private readonly enclosures = signal<Enclosure[]>([]);
   private readonly animals = signal<Animal[]>([]);
@@ -31,8 +34,8 @@ export class SanctuaryOverviewComponent {
   readonly unreachable = signal(false);
 
   readonly names = computed(() => new Names(this.enclosures(), this.animals(), this.sensors()));
-  readonly owl = computed(() => owlState(this.alerts()));
-  readonly owlText = computed(() => owlMessage(this.alerts()));
+  readonly owl = computed(() => owlState(this.alerts(), this.watch.telemetry()));
+  readonly owlText = computed(() => owlMessage(this.alerts(), this.watch.telemetry()));
   readonly places = computed(() => this.enclosures().reduce((total, e) => total + e.capacity, 0));
   readonly animalsCount = computed(() => this.enclosures().reduce((total, e) => total + e.animals.length, 0));
 
@@ -96,6 +99,8 @@ export class SanctuaryOverviewComponent {
   );
 
   constructor() {
+    // une alerte qui change ailleurs met l'écran à jour sans recharger
+    this.watch.alertChanges$.pipe(takeUntilDestroyed()).subscribe(() => this.api.activeAlerts().subscribe((alerts) => this.alerts.set(alerts)));
     forkJoin({ enclosures: this.api.enclosures(), animals: this.api.animals(), sensors: this.api.sensors(), alerts: this.api.activeAlerts() }).subscribe({
       next: (data) => {
         this.enclosures.set(data.enclosures);
