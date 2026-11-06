@@ -17,6 +17,10 @@ mqtt:
   username: ${MQTT_USERNAME:}
   password: ${MQTT_PASSWORD:}
 
+# la télémétrie qui garde l'historique des mesures
+telemetry:
+  url: ${TELEMETRY_URL:http://localhost:3000}
+
 # détection des silences
 monitoring:
   silence:

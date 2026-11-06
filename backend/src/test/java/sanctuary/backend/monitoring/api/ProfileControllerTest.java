@@ -55,4 +55,14 @@ class ProfileControllerTest {
         putRange("animal/fantome", "{\"min\":8,\"max\":12,\"tolerance\":0,\"minDurationSeconds\":0}")
                 .andExpect(status().isNotFound());
     }
+
+    @Test
+    void acceptsTheSubjectTypeInCapitals() throws Exception {
+        when(registry.subjectExists("animal", "nayla")).thenReturn(true);
+        when(profiles.findBySubject(new Subject("animal", "nayla"))).thenReturn(Optional.empty());
+
+        putRange("ANIMAL/nayla", "{\"min\":8,\"max\":12,\"tolerance\":0,\"minDurationSeconds\":0}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("animal"));
+    }
 }
