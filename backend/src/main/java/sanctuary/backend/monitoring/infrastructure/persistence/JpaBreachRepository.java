@@ -1,5 +1,6 @@
 package sanctuary.backend.monitoring.infrastructure.persistence;
 
+import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Repository;
 import sanctuary.backend.monitoring.domain.Breach;
@@ -29,6 +30,11 @@ class JpaBreachRepository implements BreachRepository {
     @Override
     public void delete(Subject subject, String quantity) {
         jpa.deleteById(key(subject, quantity));
+    }
+
+    @Override
+    public List<Breach> findAll() {
+        return jpa.findAll().stream().map(BreachEntity::toDomain).toList();
     }
 
     private static NormalRangeEntity.Key key(Subject subject, String quantity) {

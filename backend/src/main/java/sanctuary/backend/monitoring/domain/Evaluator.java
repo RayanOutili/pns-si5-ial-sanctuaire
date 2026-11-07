@@ -35,7 +35,6 @@ public class Evaluator {
         }
         return ongoingBreach.isPresent()
                 ? new Evaluation.NothingToDo()
-                : new Evaluation.StartBreach(new Breach(measurement.subject(), measurement.quantity(),
-                        measurement.recordedAt()));
+                : new Evaluation.StartBreach(Breach.startedBy(measurement));
     }
 }

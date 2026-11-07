@@ -89,11 +89,17 @@ export function alertTitle(alert: Alert): string {
     case 'ON_SITE_CHECK':
       return `${quantityLabel(alert.quantity)} impossible, à vérifier sur place`;
     default:
+      if (alert.quantity === 'door_state') return 'La porte est restée ouverte trop longtemps';
       return `${quantityLabel(alert.quantity)} hors de la normale`;
   }
 }
 
 export function alertSentence(alert: Alert, names: Names): string {
+  // la raison brute d'une porte parle de valeurs 0 et 1 donc on la réécrit
+  const duration = alert.reason.match(/depuis plus de (.+)$/);
+  if (alert.quantity === 'door_state' && alert.kind === 'OUT_OF_NORMAL_RANGE') {
+    return `${names.subject(alert.subject.type, alert.subject.id)}. La porte est ouverte${duration ? ` depuis plus de ${duration[1]}` : ''}.`;
+  }
   const reason = alert.reason.charAt(0).toUpperCase() + alert.reason.slice(1);
   return `${names.subject(alert.subject.type, alert.subject.id)}. ${reason}.`.replace('..', '.');
 }

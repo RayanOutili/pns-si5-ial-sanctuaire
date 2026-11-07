@@ -64,6 +64,14 @@ public class Alert {
                 measurement.recordedAt(), AlertStatus.OPEN, null);
     }
 
+    // la valeur n'a pas bougé mais le dépassement dure depuis plus longtemps que la plage ne le permet
+    public static Alert raiseOverdue(Breach breach, NormalRange range) {
+        return new Alert(UUID.randomUUID(), breach.subject(), breach.quantity(), AlertKind.OUT_OF_NORMAL_RANGE,
+                breach.value(), breach.unit(), range.describeOutOfRange(breach.value(), breach.unit())
+                + " depuis plus de " + describe(range.minDuration()), breach.since().plus(range.minDuration()),
+                AlertStatus.OPEN, null);
+    }
+
     // la télémétrie ne donne plus signe de vie donc plus aucune mesure n'arrive
     public static Alert telemetrySilent(Duration silentFor, Instant at) {
         return new Alert(UUID.randomUUID(), Subject.TELEMETRY, TELEMETRY_QUANTITY, AlertKind.TELEMETRY_SILENT,
