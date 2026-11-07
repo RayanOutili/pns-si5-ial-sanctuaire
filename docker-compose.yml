@@ -144,6 +144,20 @@ services:
       - traefik.http.services.backend.loadbalancer.server.port=8080
     restart: unless-stopped
 
+  # front Angular servi par nginx et Traefik lui envoie tout ce qui n'est pas /api
+  front:
+    build:
+      context: frontend
+    container_name: sanctuaire-front
+    depends_on:
+      - backend
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.front.rule=PathPrefix(`/`)
+      - traefik.http.routers.front.priority=1
+      - traefik.http.services.front.loadbalancer.server.port=80
+    restart: unless-stopped
+
 volumes:
   emqx-data:
   measurements-data:
