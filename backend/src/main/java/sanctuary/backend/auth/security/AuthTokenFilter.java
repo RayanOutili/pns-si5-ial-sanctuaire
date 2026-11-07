@@ -5,6 +5,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.Cookie;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -61,6 +62,13 @@ public class AuthTokenFilter extends OncePerRequestFilter {
         String headerAuth = req.getHeader("Authorization");
         if(headerAuth !=null && headerAuth.startsWith("Bearer ")){
             return headerAuth.substring(7);
+        }
+        if (req.getCookies() != null) {
+            for (Cookie cookie : req.getCookies()) {
+                if ("accessToken".equals(cookie.getName())) {
+                    return cookie.getValue();
+                }
+            }
         }
         return null;
     }

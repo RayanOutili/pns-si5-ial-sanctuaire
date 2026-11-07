@@ -30,4 +30,5 @@ management:
 
 jwt:
   secret: ${JWT_SECRET}
-  expiration: ${JWT_EXPIRATION:604800000} #1semaine par défaut
+  access_expiration: ${JWT_ACCESS_EXPIRATION:900000} #15min
+  refresh_expiration: ${JWT_REFRESH_EXPIRATION:604800000} #1semaine par défaut

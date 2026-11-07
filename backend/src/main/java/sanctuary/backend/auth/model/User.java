@@ -18,5 +18,12 @@ public class User {
     @Column(unique = true)
     private String username;
     private String password;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private Role role;
+
+    public void changeRole(Role role) {
+        this.role = role;
+    }
 
 }

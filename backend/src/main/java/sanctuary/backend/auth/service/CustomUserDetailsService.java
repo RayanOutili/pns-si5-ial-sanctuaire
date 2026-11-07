@@ -8,7 +8,7 @@ import org.springframework.stereotype.Service;
 import sanctuary.backend.auth.model.User;
 import sanctuary.backend.auth.repository.UserRepository;
 
-import java.util.Collections;
+import java.util.List;
 
 @Service
 public class CustomUserDetailsService implements UserDetailsService {
@@ -31,7 +31,7 @@ public class CustomUserDetailsService implements UserDetailsService {
         return new org.springframework.security.core.userdetails.User(
                  user.getUsername(),
                  user.getPassword(),
-                 Collections.emptyList());
+                 List.of(() -> "ROLE_" + user.getRole().name()));
     }
 
 }
