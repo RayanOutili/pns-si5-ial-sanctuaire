@@ -59,6 +59,7 @@ Une fois tout démarré, voici où trouver chaque service.
 
 | Service | Adresse | Accessible depuis |
 |---|---|---|
+| Front, via Traefik | http://localhost, puis les espaces `/soigneur`, `/veterinaire` et `/direction` | tout le réseau |
 | API du backend, via Traefik | http://localhost/api/sante | tout le réseau |
 | Broker MQTT (EMQX) | localhost:1883, avec un compte | tout le réseau |
 | Ms télémétrie | http://localhost:3000/sante, `/rejets`, `/series` et `/series/derniere` | cette machine seulement |
@@ -66,7 +67,9 @@ Une fois tout démarré, voici où trouver chaque service.
 | Base des mesures (TimescaleDB) | localhost:5433 | cette machine seulement |
 | Base du backend (PostgreSQL) | localhost:5432 | cette machine seulement |
 
-Le backend n'a pas de port à lui, on le joint par Traefik sur le port 80. Traefik n'a plus de
+Le backend et le front n'ont pas de port à eux, on les joint par Traefik sur le port 80. Pour
+travailler sur le front, `cd frontend && npm ci && npm start` le sert sur http://localhost:4200 et
+envoie `/api` vers Traefik. Traefik n'a plus de
 dashboard.
 
 ### Réglages
@@ -224,6 +227,17 @@ Pour voir passer les mesures republiées pour le backend, depuis le dossier `sim
 node -e "const c=require('mqtt').connect('mqtt://localhost:1883',{username:'backend',password:'backend-demo'});c.subscribe(['evenements/mesures','evenements/mesures-suspectes']);c.on('message',(t,m)=>console.log(t,m.toString()))"
 ```
 
+### Essayer la porte restée ouverte
+
+La porte du bassin doit rester fermée, et une porte ouverte plus de 15 minutes ouvre une alerte,
+même si le capteur ne renvoie plus rien. Pour ne pas attendre, on peut raccourcir la durée.
+
+1. `curl -X PUT http://localhost/api/surveillance/profils/enclosure/bassin-loutres/plages/door_state -H 'Content-Type: application/json' -d '{"min":0,"max":0,"tolerance":0,"minDurationSeconds":45}'`
+2. Ouvrir la porte avec `node porte.js --ouvrir`, puis ne plus rien envoyer.
+3. Une quarantaine de secondes plus tard, plus une vérification de 15 secondes au plus, l'alerte
+   « La porte est restée ouverte trop longtemps » apparaît d'elle-même dans l'espace soigneur.
+4. `node porte.js --fermer` la referme et l'alerte se ferme toute seule.
+
 ### Alertes et API à essayer
 
 Toutes les routes passent par Traefik, sur `http://localhost`. Elles n'ont pas d'authentification
@@ -233,9 +247,12 @@ pour l'instant.
 |---|---|
 | `GET /api/sante` | l'état du backend |
 | `GET /api/alertes` | les alertes, de la plus récente à la plus ancienne. Filtres `enclos=<id>` (l'enclos et les animaux qui y vivent) et `statut=ACTIVE`, `OPEN`, `ACKNOWLEDGED` ou `RESOLVED` (`ACTIVE` regroupe les deux premiers) |
+| `GET /api/alertes/flux` | le flux en direct des alertes, un événement `alerte` avec l'identifiant et le statut à chaque ouverture, prise en charge ou fermeture. À essayer avec `curl -N http://localhost/api/alertes/flux` |
+| `GET /api/surveillance/telemetrie` | le dernier battement de la télémétrie reçu par le backend et si une alerte « télémétrie muette » est ouverte |
+| `GET /api/series` et `GET /api/series/derniere` | l'historique et les dernières mesures d'un sujet, relayés depuis la télémétrie avec les mêmes paramètres, par exemple `?type=animal&id=nayla&grandeur=weight&depuis=...&jusqua=...&pas=jour` |
 | `POST /api/alertes/<id>/prise-en-charge` | prend en charge une alerte ouverte, corps `{"by": "camille"}` |
 | `POST /api/alertes/<id>/resolution` | résout une alerte, corps `{"by": "camille"}` |
-| `GET /api/surveillance/profils/<type>/<id>` | les plages normales d'un sujet, avec `enclosure` ou `animal` comme type |
+| `GET /api/surveillance/profils/<type>/<id>` | les plages normales d'un sujet, avec `enclosure` ou `animal` comme type, en minuscules ou en capitales |
 | `PUT /api/surveillance/profils/<type>/<id>/plages/<grandeur>` | règle une plage, corps `{"min": 18, "max": 23, "tolerance": 0.5, "minDurationSeconds": 600}`. La grandeur vaut `water_temperature`, `weight` ou `door_state` |
 | `DELETE /api/surveillance/profils/<type>/<id>/plages/<grandeur>` | retire une plage |
 | `GET` et `POST /api/registre/enclos` | liste et création des enclos, type `terrestrial`, `aquatic` ou `aviary` |

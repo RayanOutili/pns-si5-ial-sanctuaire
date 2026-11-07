@@ -4,8 +4,8 @@
 
 Les capteurs publient leurs mesures en MQTT sur un broker EMQX. Un service de télémétrie les
 reçoit, les traduit, les vérifie, les enregistre dans sa propre base et les republie propres
-pour le backend. Côté web, tout passe par Traefik, qui envoie `/api` vers le backend et enverra
-`/` vers le front Angular. On code trois applications, le front, le backend et la télémétrie.
+pour le backend. Côté web, tout passe par Traefik, qui envoie `/api` vers le backend et `/`
+vers le front Angular servi par nginx. On code trois applications, le front, le backend et la télémétrie.
 
 ```mermaid
 flowchart LR
@@ -17,15 +17,15 @@ flowchart LR
   emqx -->|"mesures, mesures suspectes, battement"| backend["Backend Spring Boot"]
   backend -->|"associations retenues"| emqx
   emqx -->|"associations des capteurs"| tele
-  nav["Navigateur"] -.->|"HTTP, WebSocket"| traefik["Traefik"]
-  traefik -.->|"/"| front["Front Angular"]
+  nav["Navigateur"] -->|"HTTP, flux d'alertes"| traefik["Traefik"]
+  traefik -->|"/"| front["Front Angular, nginx"]
   traefik -->|"/api"| backend
-  backend -.->|"séries de mesures, API prête côté télémétrie"| tele
+  backend -->|"séries de mesures en HTTP"| tele
   backend --> pg[("Base du backend, PostgreSQL")]
 ```
 
-Les traits pleins existent dans le code, les pointillés sont ce qui reste à construire. L'API de
-séries de la télémétrie existe, mais le backend ne l'appelle pas encore.
+Les traits pleins existent dans le code, les pointillés sont ce qui reste à construire. Seule
+l'interrogation de l'API GPS du fabricant reste en pointillés.
 
 ### Ce qui tourne aujourd'hui
 
@@ -35,13 +35,15 @@ séries de la télémétrie existe, mais le backend ne l'appelle pas encore.
 | Ms télémétrie : traduction, vérification, enregistrement, outbox, messages rejetés, mesures suspectes, battement de cœur, API de séries | en place pour trois modèles de capteur, la sonde de bassin, la balance et le capteur de porte |
 | Base des mesures (TimescaleDB) et base du backend (PostgreSQL) | en place, schéma géré par migrations dans les deux cas |
 | Backend, module Registre : enclos, animaux, affectations, soigneurs, capteurs avec leur fréquence attendue, et publication de leurs associations | en place, avec l'API `/api/registre` |
-| Backend, module Surveillance : plages normales, tolérance, durée minimale, alertes et leur prise en charge, télémétrie muette et capteurs muets | en place, avec les API `/api/alertes` et `/api/surveillance/profils` |
+| Backend, module Surveillance : plages normales, tolérance, durée minimale même sans nouvelle mesure, alertes et leur prise en charge, télémétrie muette et capteurs muets, flux en direct des alertes | en place, avec les API `/api/alertes`, `/api/alertes/flux`, `/api/surveillance/profils` et `/api/surveillance/telemetrie` |
+| Backend, relais de l'historique des mesures vers la télémétrie | en place, avec l'API `/api/series` |
 | Backend, module Soins quotidiens : observations et repas, signalement d'une observation | en place, avec l'API `/api/soins` |
 | Backend, module Dossier médical : consultations, traitements, observations signalées, journal des modifications | en place, avec l'API `/api/dossier-medical` |
-| Traefik | route `/api` vers le backend |
+| Front Angular : espaces soigneur, vétérinaire et direction, mis à jour en direct | en place, servi par nginx |
+| Traefik | route `/api` vers le backend et `/` vers le front |
 | Simulateurs de la sonde de bassin, de la balance et du capteur de porte | en place |
-| Front Angular, authentification, tableaux de bord, notifications en direct par WebSocket | à venir |
-| Balises GPS, appel de l'API de séries par le backend | à venir |
+| Authentification et protection des routes par rôle | à venir |
+| Balises GPS | à venir |
 
 Le reste du document décrit l'architecture visée, en disant ce qui n'est pas encore construit.
 
@@ -107,9 +109,9 @@ les séries de mesures à la télémétrie au lieu de les lire directement. Elle
 | `evenements/telemetrie/vie` | télémétrie, directement, sans outbox | backend, par une connexion dédiée sans session | `contrats/telemetrie-vie.schema.json` | 0 | non |
 | `evenements/capteurs/<id>` | backend (Registre) | télémétrie, par une connexion à part sans session | `contrats/association-capteur.schema.json` | 1 | oui |
 | HTTP `GET /rejets` | l'équipe, depuis la machine locale | télémétrie | messages capteurs rejetés | | |
-| HTTP `GET /series` et `GET /series/derniere` | backend, qui ne l'appelle pas encore | télémétrie | historique et dernières mesures d'un sujet | | |
-| HTTP `/api/...` | front (à venir) | backend, via Traefik | REST | | |
-| WebSocket `/ws` (à venir) | backend | front, via Traefik | alertes en direct | | |
+| HTTP `GET /series` et `GET /series/derniere` | backend, qui les relaie sur `/api/series` | télémétrie | historique et dernières mesures d'un sujet | | |
+| HTTP `/api/...` | front | backend, via Traefik | REST | | |
+| HTTP `GET /api/alertes/flux`, événements envoyés par le serveur | backend | front, via Traefik | chaque alerte ouverte, prise en charge ou fermée | | |
 
 Le détail de chaque topic, de ses messages et de ses garanties est décrit en AsyncAPI dans
 `contrats/asyncapi.yaml`, un fichier que la CI valide à chaque push. Chaque client se connecte au
@@ -352,8 +354,11 @@ cette grandeur. Trois réglages par plage, modifiables par l'API :
   s'ouvre. Le début du dépassement est gardé en base, un redémarrage ne remet pas le chrono à
   zéro.
 
-L'évaluation se fait à l'arrivée d'une mesure, avec la date portée par la mesure. Rien ne
-réévalue en l'absence de nouvelle mesure.
+L'évaluation se fait à l'arrivée d'une mesure, avec la date portée par la mesure. Un capteur à
+événements, comme celui d'une porte, ne renvoie pourtant rien tant que son état ne change pas.
+Le dépassement garde donc sa dernière valeur, et une tâche planifiée ouvre l'alerte dès que la
+durée minimale est écoulée, même sans nouvelle mesure. C'est ainsi qu'une porte du bassin restée
+ouverte plus de 15 minutes déclenche une alerte.
 
 Une mesure suspecte ouvre toujours une alerte « à vérifier sur place », qu'il y ait une plage ou
 non, puisqu'on ne sait pas si c'est le capteur qui lâche ou une vraie urgence. Cette alerte ne se
@@ -450,20 +455,22 @@ Ce lien est volontairement simple : les deux modules vivent dans le même proces
 
 ## Le front
 
-Une seule application Angular, qui n'est pas encore construite. Après la connexion, le rôle
-contenu dans le jeton décidera de la vue affichée. Chaque écran fera un seul appel au backend,
-qui assemblera les données de plusieurs modules et de la télémétrie. Le front restera simple et
-les droits seront vérifiés une seule fois.
+Une seule application Angular, servie par nginx derrière Traefik. Elle a trois espaces, un par
+persona, et chaque écran assemble lui-même les API des modules dont il a besoin.
 
-| Vue | Ce qu'on y verra | Appel principal |
+| Espace | Ce qu'on y voit | Routes du backend appelées |
 |---|---|---|
-| Soigneur | ses enclos du jour, les dernières mesures, les alertes en cours, un formulaire d'observation | `GET /api/tableaux/soigneur` |
-| Vétérinaire | la fiche d'un animal, l'historique de ses mesures, ses alertes, ses consultations, le réglage des seuils | `GET /api/tableaux/veterinaire/animaux/:id` |
-| Direction | les indicateurs du refuge, les incidents par semaine, l'occupation sur 12 mois, les capteurs muets | `GET /api/tableaux/direction` |
+| Soigneur, `/soigneur` | les alertes de ses enclos à prendre en charge, ses enclos avec leurs dernières mesures posées sur leur plage normale, ses animaux, la saisie d'une observation ou d'un repas | `/api/alertes`, `/api/registre`, `/api/surveillance/profils`, `/api/series/derniere`, `/api/soins` |
+| Vétérinaire, `/veterinaire` | la liste des dossiers puis le dossier d'un animal, avec ses alertes, sa courbe de poids sur 30 jours, son journal, ses traitements et ses seuils modifiables | `/api/registre`, `/api/alertes`, `/api/dossier-medical`, `/api/series`, `/api/surveillance/profils` |
+| Direction, `/direction` | les enclos et leur occupation, les alertes ouvertes, l'équipe déduite des affectations, l'état de chaque capteur | `/api/registre`, `/api/alertes` |
 
-Les alertes arriveront en direct par WebSocket, sans recharger la page. Ces routes de tableaux
-n'existent pas encore dans le backend, mais les modules qu'elles assembleront, dont les soins et
-le dossier médical, ont déjà leur propre API.
+Les écrans se mettent à jour seuls. Ils écoutent le flux `/api/alertes/flux` et relisent les
+alertes à chaque changement, et la chouette Hulotte affichée dans le bandeau suit l'état de la
+télémétrie donné par `/api/surveillance/telemetrie`. Elle veille, s'inquiète quand une alerte
+attend quelqu'un, et s'endort quand la télémétrie se tait.
+
+En attendant l'authentification, chaque espace utilise une identité de démonstration, celle qui
+signe les prises en charge et les saisies.
 
 ## Quatre flux en détail
 
@@ -562,10 +569,13 @@ sequenceDiagram
   Front->>Back: POST /api/auth/login
   Back->>DB: vérifie le compte
   Back-->>Front: jeton avec le rôle soigneur
-  Front->>Back: GET /api/tableaux/soigneur
+  Front->>Back: GET /api/registre/enclos et /api/alertes?statut=ACTIVE
   Back->>DB: enclos affectés, alertes en cours
-  Back->>Tele: dernières mesures de ces enclos
-  Back-->>Front: tout l'écran en une réponse
+  Back-->>Front: enclos et alertes
+  Front->>Back: GET /api/series/derniere pour chaque enclos
+  Back->>Tele: GET /series/derniere
+  Tele-->>Back: dernières mesures
+  Back-->>Front: relayées telles quelles
   S->>Front: note une observation
   Front->>Back: POST /api/soins/observations
   Back->>DB: enregistre
@@ -577,8 +587,8 @@ sequenceDiagram
 
 | Partie | Choix | Pourquoi |
 |---|---|---|
-| Front | Angular (à venir) | même langage que la télémétrie, gardes de route par rôle |
-| Temps réel | WebSocket (STOMP), à venir | les alertes poussées sans recharger, gérées par Spring côté backend |
+| Front | Angular 18 servi par nginx | même langage que la télémétrie, composants autonomes et signaux |
+| Temps réel | événements envoyés par le serveur | les alertes poussées sans recharger, sans dépendance de plus côté backend comme côté front |
 | Backend | Spring Boot 3, Java 21 | un paquet par bounded context, injection de dépendances pour brancher le domaine de la surveillance sur ses adaptateurs, transactions et événements internes fournis par Spring, tâches planifiées pour la veille du silence |
 | Télémétrie | NestJS, TypeScript | un service d'entrées et de sorties, léger, où Node est à l'aise |
 | Accès aux données | JPA et Flyway côté backend, TypeORM côté télémétrie | les repositories du modèle tactique, et des migrations versionnées, en SQL pour Flyway et en classes TypeScript pour TypeORM, jouées au démarrage |
@@ -588,8 +598,8 @@ sequenceDiagram
 | Bases | TimescaleDB et PostgreSQL | TimescaleDB pour les mesures dans le temps, avec ses agrégats continus pour les séries, PostgreSQL pour le reste du métier et les comptes |
 | Authentification | JWT avec Spring Security (à venir) | standard, pas de serveur d'identité à faire tourner |
 | Contrats | JSON Schema et AsyncAPI | le format des messages écrit une seule fois, vérifié des deux côtés, et les topics décrits dans un fichier validé par la CI |
-| Tests et CI | JUnit, Jest, GitHub Actions | tests et build à chaque push |
-| Déploiement | Docker Compose, et nginx pour servir le front (à venir) | tout se lance avec une commande |
+| Tests et CI | JUnit, ArchUnit, Jest, GitHub Actions | tests, règles d'architecture et build des trois applications à chaque push |
+| Déploiement | Docker Compose, et nginx pour servir le front | tout se lance avec une commande |
 
 ## Nos choix et les alternatives écartées
 
@@ -599,8 +609,8 @@ Le backend et la télémétrie n'utilisent pas la même stack, et c'est voulu. L
 logique métier et le découpage en bounded contexts, et Spring Boot y apporte un cadre solide pour
 les transactions, l'injection de dépendances et l'accès aux données. La télémétrie ne fait que
 recevoir, vérifier, enregistrer et republier des messages, un travail d'entrées et de sorties pour
-lequel Node est léger et efficace. Les deux ne se parlent que par trois messages MQTT et, plus
-tard, un appel HTTP pour les séries, dont le format est décrit en JSON Schema dans le dossier
+lequel Node est léger et efficace. Les deux ne se parlent que par trois messages MQTT et un appel
+HTTP pour les séries, relayé par le backend, dont le format est décrit en JSON Schema dans le dossier
 `contrats`. Le prix à payer est deux chaînes d'outils, Maven et npm.
 
 ### Un seul broker
@@ -740,9 +750,12 @@ TimescaleDB reste du PostgreSQL, avec le même SQL et les mêmes outils pour nos
 
 Les modules du backend sont des paquets d'un seul projet Maven, plutôt qu'un projet Maven par
 module. C'est plus simple à construire et suffisant pour notre taille. La contrepartie est que
-rien n'empêche un module d'en importer un autre. On le vérifiera par un test d'architecture
-dans la CI, qui échouera si un module touche à l'intérieur d'un autre. Ce test n'existe pas
-encore.
+rien n'empêche un module d'en importer un autre. Un test ArchUnit le vérifie à chaque build. Il
+échoue si un domaine dépend de Spring ou de la base, si un cas d'usage dépend d'un contrôleur ou
+d'un adaptateur, si un module touche à l'intérieur du Registre au lieu de passer par ses services,
+si le Dossier médical connaît des Soins autre chose que l'événement d'une observation signalée, ou
+s'il apparaît un cycle entre modules. Le Registre, sous-domaine support en couches simples, échappe
+aux règles hexagonales.
 
 ### Pas de serveur d'identité
 
@@ -753,7 +766,27 @@ système interne. En attendant, l'API du backend n'a aucune authentification.
 
 ### Des tableaux assemblés à la demande
 
-Chaque vue sera assemblée au moment où on l'ouvre, à partir des modules et de la télémétrie. Une
+Chaque vue est assemblée au moment où on l'ouvre, à partir des API des modules et de la
+télémétrie. Une
 séparation complète entre écriture et lecture, avec des vues tenues à jour par les événements,
-serait plus rapide à grande échelle. À notre taille, l'assemblage à la demande restera rapide et
-bien plus simple. Les tendances sur plusieurs mois sont déjà précalculées par les agrégats continus de TimescaleDB.
+serait plus rapide à grande échelle. À notre taille, l'assemblage à la demande reste rapide et bien
+plus simple. Une route de tableau par vue côté backend reste possible si un écran devient trop
+bavard. Les tendances sur plusieurs mois sont déjà précalculées par les agrégats continus de TimescaleDB.
+
+### Un flux d'événements plutôt que WebSocket
+
+Les alertes ne vont que du backend vers le front. Un flux d'événements envoyés par le serveur, une
+simple réponse HTTP qui reste ouverte, suffit donc. Il passe tel quel par Traefik, le navigateur
+le rouvre seul s'il se coupe, et il ne demande aucune bibliothèque de plus. WebSocket avec STOMP
+servirait si le front devait aussi envoyer des messages en continu, ce qui n'est pas le cas. Le
+flux ne porte que l'identifiant et le statut de l'alerte, et l'écran relit ensuite les données par
+les routes habituelles, ce qui garde une seule source de vérité.
+
+### Le backend relaie les séries
+
+Le front ne parle qu'au backend, qui relaie à la télémétrie les demandes d'historique sans les
+transformer. La télémétrie reste seule propriétaire des mesures et de leurs agrégats, elle n'est
+pas exposée sur le réseau, et le front garde une seule porte d'entrée. Quand la télémétrie ne
+répond pas, le backend renvoie une erreur 503 claire et l'écran affiche « pas de mesure » au lieu
+de planter.
+

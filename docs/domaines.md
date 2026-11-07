@@ -126,10 +126,12 @@ On a deux sous-domaines cœur.
 | Registre | support | Registre | module du backend |
 | Pilotage | support | Tableaux de bord | module du backend et front |
 | Identité et accès | générique | Authentification | module du backend, avec Spring Security |
-| Notifications | générique | Notifications | module du backend, avec WebSocket |
+| Notifications | générique | Notifications | flux en direct des alertes dans le module Surveillance, par événements envoyés par le serveur |
 
 Aujourd'hui, la Télémétrie, le Registre, la Surveillance, les Soins quotidiens et le Dossier
-médical sont construits. Tableaux de bord, Authentification et Notifications restent à venir.
+médical sont construits. Les Tableaux de bord sont les trois espaces du front, qui assemblent les
+API des modules. Les Notifications se limitent au flux en direct des alertes. L'Authentification
+reste à venir.
 
 Un bounded context est une frontière à l'intérieur de laquelle un modèle et son langage restent
 cohérents. C'est pour cette raison que le sous-domaine Santé de l'animal a deux contextes. Le

@@ -3,6 +3,7 @@
 ## Le répo
 
 ```
+frontend/           front Angular, servi par nginx dans son image Docker
 backend/            backend Spring Boot, un paquet par bounded context
 telemetrie/         ms de télémétrie NestJS
 contrats/           format des messages échangés, en JSON Schema, et description des topics en AsyncAPI
@@ -97,14 +98,17 @@ backend/src/main/java/sanctuary/backend/
     application/       cas d'usage : évaluer une mesure, signaler une mesure suspecte,
                        prendre en charge ou résoudre une alerte, régler un profil, lister
                        les alertes, noter l'activité d'un capteur et le battement de la
-                       télémétrie, vérifier le silence de la télémétrie et des capteurs
+                       télémétrie, vérifier le silence de la télémétrie et des capteurs,
+                       ouvrir l'alerte d'un dépassement qui dure sans nouvelle mesure,
+                       donner l'état de la télémétrie
     infrastructure/    adaptateurs
       persistence/       JPA, dont l'activité des capteurs
       mqtt/              écoute de evenements/mesures, evenements/mesures-suspectes et
                          evenements/telemetrie/vie
       memory/            le dernier battement de la télémétrie, gardé en mémoire
-      scheduling/        la tâche planifiée qui lance les vérifications du silence
-    api/               contrôleurs REST : /api/alertes et /api/surveillance/profils
+      scheduling/        les tâches planifiées du silence et des dépassements qui durent
+    api/               contrôleurs REST : /api/alertes, /api/surveillance/profils et
+                       /api/surveillance/telemetrie, et le flux /api/alertes/flux
   registry/          Registre, contexte support, plus simple
     domain/            entités enregistrées directement par JPA : enclos, animal, capteur
                        (avec sa fréquence attendue), affectations
@@ -127,12 +131,15 @@ backend/src/main/java/sanctuary/backend/
                        de l'événement des soins
     infrastructure/    persistence/ : adaptateurs JPA
     api/               contrôleurs REST : /api/dossier-medical/animaux/{id}
+  history/           relais de l'historique des mesures vers la télémétrie
+    api/               /api/series et /api/series/derniere
   shared/            ce que les modules partagent sans être un bounded context
     mqtt/              connexion au broker et compte du backend
     SchedulingConfig.java   active les tâches régulières
 backend/src/main/resources/application.yml   configuration
 backend/src/main/resources/db/migration/     migrations Flyway
-backend/src/test/java/                       tests, dans les mêmes paquets que le code
+backend/src/test/java/                       tests, dans les mêmes paquets que le code, et
+                                             ArchitectureTest pour les règles du découpage
 ```
 
 Dans la surveillance, le domaine ne dépend de rien. Il déclare ce dont il a besoin sous forme
@@ -142,8 +149,8 @@ sans démarrer Spring ni base.
 
 Les soins quotidiens et le dossier médical suivent le même découpage : leur domaine ne dépend
 ni de Spring ni de JPA et se teste sans les démarrer. Les contextes support et génériques
-restent plus simples. Les tableaux de bord, l'authentification et les notifications n'existent
-pas encore.
+restent plus simples. L'authentification n'existe pas encore. Ces règles ne restent pas qu'écrites,
+`ArchitectureTest` les vérifie avec ArchUnit à chaque build.
 
 Chaque module a son propre schéma dans la base du backend : `registry`, `monitoring`, `care` et
 `medical`. Les
@@ -152,12 +159,34 @@ migrations sont numérotées dans l'ordre et préfixées par le module concerné
 
 | Migrations | Contenu |
 |---|---|
-| `V1`, `V3`, `V5`, `V6`, `V8`, `V10`, `V12` à `V14`, `V17` à `V21` | les schémas. Registre : enclos et capteurs (V1), animaux (V6), affectations des animaux (V8) et des soigneurs (V10), fréquence attendue et date d'installation des capteurs (V17). Surveillance : plages normales et alertes (V3), type d'alerte (V5), tolérance et dépassements (V12), prise en charge (V13), messages illisibles (V14), activité des capteurs (V18), types d'alerte de silence (V19). Soins quotidiens (V20) et dossier médical (V21) |
-| `V2`, `V4`, `V7`, `V9`, `V11`, `V15`, `V16` | les données de démonstration : le bassin des loutres et la sonde t7 (V2), la plage de l'eau (V4), les loutres Nayla et Oscar (V7 et V9), la soigneuse (V11), la balance et le capteur de porte (V15), la plage de poids de Nayla (V16) |
+| `V1`, `V3`, `V5`, `V6`, `V8`, `V10`, `V12` à `V14`, `V17` à `V22` | les schémas. Registre : enclos et capteurs (V1), animaux (V6), affectations des animaux (V8) et des soigneurs (V10), fréquence attendue et date d'installation des capteurs (V17). Surveillance : plages normales et alertes (V3), type d'alerte (V5), tolérance et dépassements (V12), prise en charge (V13), messages illisibles (V14), activité des capteurs (V18), types d'alerte de silence (V19), valeur gardée dans les dépassements (V22). Soins quotidiens (V20) et dossier médical (V21) |
+| `V2`, `V4`, `V7`, `V9`, `V11`, `V15`, `V16`, `V23` | les données de démonstration : le bassin des loutres et la sonde t7 (V2), la plage de l'eau (V4), les loutres Nayla et Oscar (V7 et V9), la soigneuse (V11), la balance et le capteur de porte (V15), la plage de poids de Nayla (V16), la porte du bassin qui doit rester fermée, avec une alerte au-delà de 15 minutes (V23) |
 
 Un module ne lit jamais les tables d'un autre. Il appelle le service que l'autre expose, ou
 écoute ses événements. Par exemple, la surveillance, les soins et le dossier médical passent
 par `RegistryDirectory` pour savoir si un sujet existe.
+
+## Le front
+
+```
+frontend/src/
+  styles/            couleurs de la DA en variables CSS, styles de base et du bandeau
+  app/
+    core/              client unique des routes du backend, espaces et identités de
+                       démonstration, mots affichés pour les codes du backend, écoute du flux
+                       des alertes et de l'état de la télémétrie
+    shared/            composants partagés : la chouette Hulotte, le bandeau, le badge de
+                       statut, la jauge de plage, la carte d'alerte, l'avatar, la courbe
+    features/
+      keeper/            espace soigneur, /soigneur
+      vet/               espace vétérinaire, /veterinaire et /veterinaire/animaux/{id}
+      direction/         espace direction, /direction
+frontend/Dockerfile    build Angular puis image nginx
+frontend/nginx.conf    renvoie index.html pour les routes Angular
+```
+
+Les composants sont autonomes et lisent leurs données dans des signaux. En développement,
+`npm start` sert le front sur le port 4200 et envoie `/api` vers Traefik.
 
 ## Les contrats
 

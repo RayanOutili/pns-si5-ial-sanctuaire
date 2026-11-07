@@ -9,7 +9,8 @@ un pour les contrats.
 | Job | Ce qu'il fait |
 |---|---|
 | Ms télémétrie (NestJS) | Node 22, installation des dépendances, tests Jest, build TypeScript |
-| Backend (Spring Boot) | Java 21, `./mvnw verify`, qui compile, lance les tests JUnit et construit le jar |
+| Backend (Spring Boot) | Java 21, `./mvnw verify`, qui compile, lance les tests JUnit, vérifie les règles d'architecture avec ArchUnit et construit le jar |
+| Front (Angular) | Node 22, installation des dépendances, build de production, qui compile aussi les gabarits et casse sur un champ mal nommé |
 | Contrats (AsyncAPI) | Node 22, validation de `contrats/asyncapi.yaml` et des schémas qu'il référence, avec `@asyncapi/cli` en version 6.2.0 |
 
 Les tests de contrat des deux applications lisent les mêmes schémas du dossier `contrats`. Si
@@ -46,6 +47,5 @@ pas de linter.
 | Ajout | Pourquoi |
 |---|---|
 | Tests d'intégration avec Testcontainers | vérifier le trajet complet d'une mesure, et la reprise après un arrêt, avec un vrai EMQX et de vraies bases |
-| Test d'architecture avec ArchUnit | faire échouer la CI si un module du backend touche à l'intérieur d'un autre |
-| Tests et lint du front | même exigence que pour les deux autres applications |
+| Tests et lint du front | le build est vérifié, il manque encore des tests de composants |
 | Publication des images Docker | à chaque fusion sur `main`, les images sont construites et publiées sur le registre de GitHub, prêtes à être déployées. C'est la partie livraison continue |
