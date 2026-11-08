@@ -7,15 +7,15 @@ import { IngestionService } from './ingestion.service';
 
 describe('IngestionService', () => {
   const store = { save: jest.fn().mockResolvedValue(true) };
+  const enclosure = { type: 'enclosure', id: 'bassin-loutres' };
+  const known: Record<string, string> = {
+    t7: 'water_temperature',
+    'h5-t': 'air_temperature',
+    'h5-h': 'air_humidity',
+  };
   const directory = {
     find: jest.fn((deviceId: string) =>
-      deviceId === 't7'
-        ? {
-            deviceId: 't7',
-            quantity: 'water_temperature',
-            subject: { type: 'enclosure', id: 'bassin-loutres' },
-          }
-        : undefined,
+      known[deviceId] ? { deviceId, quantity: known[deviceId], subject: enclosure } : undefined,
     ),
   };
   const relay = { kick: jest.fn().mockResolvedValue(undefined) };
@@ -40,7 +40,7 @@ describe('IngestionService', () => {
   });
 
   it('enregistre la mesure rattachée à son sujet avec son message pour le backend', async () => {
-    const measurement = await service.handle(
+    const [measurement] = await service.handle(
       'capteurs/sonde-bassin/t7',
       message({ dev: 't7', v: 2150, u: 'cC', ts: 1759528800 }),
     );
@@ -55,7 +55,7 @@ describe('IngestionService', () => {
   });
 
   it('rejette la mesure d\'un capteur inconnu du registre', async () => {
-    const measurement = await service.handle(
+    const [measurement] = await service.handle(
       'capteurs/sonde-bassin/t9',
       message({ dev: 't9', v: 2150, u: 'cC', ts: 1759528800 }),
     );
@@ -69,7 +69,7 @@ describe('IngestionService', () => {
   });
 
   it('enregistre une valeur très éloignée de la normale si le capteur sait la mesurer', async () => {
-    const measurement = await service.handle(
+    const [measurement] = await service.handle(
       'capteurs/sonde-bassin/t7',
       message({ dev: 't7', v: 8700, u: 'cC', ts: 1759528800 }),
     );
@@ -79,7 +79,7 @@ describe('IngestionService', () => {
   });
 
   it('publie comme suspecte une valeur hors de la plage du capteur sans l\'enregistrer', async () => {
-    const measurement = await service.handle(
+    const [measurement] = await service.handle(
       'capteurs/sonde-bassin/t7',
       message({ dev: 't7', v: 15000, u: 'cC', ts: 1759528800 }),
     );
@@ -93,14 +93,34 @@ describe('IngestionService', () => {
     expect(relay.kick).toHaveBeenCalled();
   });
 
+  it('enregistre chaque grandeur d\'une station climat comme une mesure à part', async () => {
+    const measurements = await service.handle(
+      'capteurs/station-climat/h5',
+      message({ sn: 'h5', temp: 16.4, hum: 72, time: '2026-11-08T21:00:00Z' }),
+    );
+
+    expect(measurements.map((m) => m.deviceId)).toEqual(['h5-t', 'h5-h']);
+    expect(store.save).toHaveBeenCalledTimes(2);
+  });
+
+  it('rejette tout le message si un canal de la station est inconnu du registre', async () => {
+    const measurements = await service.handle(
+      'capteurs/station-climat/h6',
+      message({ sn: 'h6', temp: 16.4, hum: 72, time: '2026-11-08T21:00:00Z' }),
+    );
+
+    expect(measurements).toEqual([]);
+    expect(store.save).not.toHaveBeenCalled();
+  });
+
   it('rejette un type de capteur inconnu', async () => {
-    expect(await service.handle('capteurs/inconnu/x1', message({ dev: 'x1' }))).toBeUndefined();
+    expect(await service.handle('capteurs/inconnu/x1', message({ dev: 'x1' }))).toEqual([]);
   });
 
   it('rejette un message qui n\'est pas du JSON', async () => {
     expect(
       await service.handle('capteurs/sonde-bassin/t7', Buffer.from('pas du json')),
-    ).toBeUndefined();
+    ).toEqual([]);
     expect(rejects.save).toHaveBeenCalledWith({
       topic: 'capteurs/sonde-bassin/t7',
       payload: Buffer.from('pas du json'),
@@ -110,7 +130,7 @@ describe('IngestionService', () => {
   });
 
   it('rejette un message dont le capteur ne correspond pas au topic', async () => {
-    const measurement = await service.handle(
+    const [measurement] = await service.handle(
       'capteurs/sonde-bassin/t7',
       message({ dev: 't9', v: 2150, u: 'cC', ts: 1759528800 }),
     );

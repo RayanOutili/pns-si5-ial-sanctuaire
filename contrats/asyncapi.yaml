@@ -42,6 +42,8 @@ channels:
           - sonde-bassin
           - balance
           - porte
+          - station-climat
+          - puce-thermique
       deviceId:
         description: Identifiant du capteur, qui est aussi le nom de son compte MQTT.
     messages:
@@ -51,6 +53,10 @@ channels:
         $ref: '#/components/messages/balance'
       porte:
         $ref: '#/components/messages/porte'
+      stationClimat:
+        $ref: '#/components/messages/stationClimat'
+      puceThermique:
+        $ref: '#/components/messages/puceThermique'
 
   mesures:
     address: evenements/mesures
@@ -142,6 +148,39 @@ operations:
     bindings:
       mqtt:
         qos: 1
+        bindingVersion: 0.2.0
+
+  stationClimatPublieReleve:
+    action: send
+    title: Une station climat publie un relevé de l'air
+    description: |
+      Fait par chaque station, uniquement sous son propre identifiant. Un relevé porte la
+      température et l'humidité de l'air. La télémétrie en tire deux mesures, une par canal
+      (`<deviceId>-t` et `<deviceId>-h`), que le Registre rattache chacune à son sujet. Un relevé
+      par minute, le suivant remplace celui qui manque.
+    channel:
+      $ref: '#/channels/capteurs'
+    messages:
+      - $ref: '#/channels/capteurs/messages/stationClimat'
+    bindings:
+      mqtt:
+        qos: 0
+        bindingVersion: 0.2.0
+
+  puceThermiquePublieLecture:
+    action: send
+    title: Le lecteur publie la lecture d'une puce thermique
+    description: |
+      La puce implantée sous la peau d'un animal est lue quand il passe devant le lecteur de
+      l'abri. Le lecteur publie sous l'identifiant de la puce. Une lecture de plus remplace celle
+      qui manque.
+    channel:
+      $ref: '#/channels/capteurs'
+    messages:
+      - $ref: '#/channels/capteurs/messages/puceThermique'
+    bindings:
+      mqtt:
+        qos: 0
         bindingVersion: 0.2.0
 
   telemetrieRecoitMesuresBrutes:
@@ -339,6 +378,59 @@ components:
             id: p3
             etat: ouverte
             horodatage: '2026-10-09T19:41:00Z'
+
+    stationClimat:
+      name: stationClimat
+      title: Message brut de la station climat
+      contentType: application/json
+      payload:
+        type: object
+        required: [sn, temp, hum, time]
+        properties:
+          sn:
+            type: string
+            description: Numéro de série de la station.
+          temp:
+            type: number
+            description: Température de l'air en degrés.
+          hum:
+            type: number
+            description: Humidité relative de l'air en pourcentage.
+          time:
+            type: string
+            format: date-time
+            description: Date du relevé au format ISO 8601.
+      examples:
+        - name: releve
+          payload:
+            sn: h5
+            temp: 14.2
+            hum: 76
+            time: '2026-11-08T21:00:00Z'
+
+    puceThermique:
+      name: puceThermique
+      title: Lecture brute d'une puce thermique
+      contentType: application/json
+      payload:
+        type: object
+        required: [chip, dC, ts]
+        properties:
+          chip:
+            type: string
+            description: Identifiant de la puce.
+          dC:
+            type: integer
+            description: Température corporelle en dixièmes de degré.
+          ts:
+            type: integer
+            description: Date de la lecture en secondes depuis 1970.
+      examples:
+        - name: lecture
+          payload:
+            chip: c21
+            dC: 384
+            ts: 1791574800
 
     mesure:
       name: mesure

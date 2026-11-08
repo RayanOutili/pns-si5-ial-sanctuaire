@@ -13,6 +13,9 @@ const QUANTITIES: Record<Quantity, true> = {
   water_temperature: true,
   weight: true,
   door_state: true,
+  air_temperature: true,
+  air_humidity: true,
+  body_temperature: true,
 };
 export const KNOWN_QUANTITIES = Object.keys(QUANTITIES) as Quantity[];
 

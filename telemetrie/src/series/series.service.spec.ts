@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { SeriesStore } from '../storage/series-store.service';
-import { MAX_POINTS, SeriesRequest } from './series-query';
+import { KNOWN_QUANTITIES, MAX_POINTS, SeriesRequest } from './series-query';
 import { SeriesService } from './series.service';
 
 describe('SeriesService', () => {
@@ -140,11 +140,8 @@ describe('SeriesService', () => {
 
       const result = await service.latest(subject);
 
-      expect(store.latest).toHaveBeenCalledWith(subject, [
-        'water_temperature',
-        'weight',
-        'door_state',
-      ]);
+      expect(store.latest).toHaveBeenCalledWith(subject, KNOWN_QUANTITIES);
+      expect(KNOWN_QUANTITIES).toContain('weight');
       expect(result).toEqual([
         {
           grandeur: 'weight',

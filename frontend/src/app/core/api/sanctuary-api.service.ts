@@ -131,11 +131,11 @@ export class SanctuaryApi {
   }
 
   // séries de mesures relayées par le backend depuis la télémétrie
-  series(type: string, id: string, quantity: string, days: number): Observable<SeriesPoint[]> {
+  series(type: string, id: string, quantity: string, days: number, step: 'jour' | 'heure' = 'jour'): Observable<SeriesPoint[]> {
     const until = new Date();
     const since = new Date(until.getTime() - days * 24 * 3600 * 1000);
     return this.http.get<SeriesPoint[]>(`${API}/series`, {
-      params: { type, id, grandeur: quantity, depuis: since.toISOString(), jusqua: until.toISOString(), pas: 'jour' },
+      params: { type, id, grandeur: quantity, depuis: since.toISOString(), jusqua: until.toISOString(), pas: step },
     });
   }
 

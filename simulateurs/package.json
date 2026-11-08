@@ -6,7 +6,9 @@
   "scripts": {
     "sonde-bassin": "node sonde-bassin.js",
     "balance": "node balance.js",
-    "porte": "node porte.js"
+    "porte": "node porte.js",
+    "station-climat": "node station-climat.js",
+    "puce-thermique": "node puce-thermique.js"
   },
   "dependencies": {
     "mqtt": "^5.16.0"

@@ -5,12 +5,15 @@ import type { Alert, Animal, Enclosure, Sensor } from './api/models';
 export type Tone = 'critique' | 'attention' | 'en-cours' | 'normal' | 'muet';
 export type IconName =
   | 'thermometre' | 'balance' | 'porte' | 'muet' | 'alerte' | 'capteur' | 'chevron' | 'bas'
-  | 'dossier' | 'stethoscope' | 'repas' | 'patte' | 'valider' | 'equipe';
+  | 'dossier' | 'stethoscope' | 'repas' | 'patte' | 'valider' | 'equipe' | 'goutte';
 
 const QUANTITIES: Record<string, { label: string; icon: IconName; unit: string }> = {
   water_temperature: { label: 'Température de l\'eau', icon: 'thermometre', unit: '°C' },
   weight: { label: 'Poids', icon: 'balance', unit: 'kg' },
   door_state: { label: 'Porte', icon: 'porte', unit: '' },
+  air_temperature: { label: 'Température de l\'air', icon: 'thermometre', unit: '°C' },
+  air_humidity: { label: 'Humidité de l\'air', icon: 'goutte', unit: '%' },
+  body_temperature: { label: 'Température corporelle', icon: 'thermometre', unit: '°C' },
 };
 
 const ENCLOSURE_TYPES: Record<string, string> = {
