@@ -17,6 +17,10 @@ import sanctuary.backend.care.application.RecordMeal;
 import sanctuary.backend.care.domain.Eaten;
 import sanctuary.backend.care.domain.Meal;
 
+/**
+ * API REST pour la saisie et la consultation des repas des animaux.
+ * Route : /api/soins/repas
+ */
 @RestController
 @RequestMapping("/api/soins/repas")
 public class MealController {
@@ -58,40 +62,5 @@ public class MealController {
     @GetMapping("/{id}")
     public MealView get(@PathVariable UUID id) {
         return MealView.of(listMeals.get(id));
-    }
-
-    public record NewMeal(
-            String animalId,
-            String author,
-            String keeperId,
-            String food,
-            int quantityGrams,
-            String eaten,
-            Instant mealAt
-    ) {
-    }
-
-    public record MealView(
-            UUID id,
-            String animalId,
-            String author,
-            String keeperId,
-            String food,
-            int quantityGrams,
-            String eaten,
-            Instant mealAt
-    ) {
-        public static MealView of(Meal m) {
-            return new MealView(
-                    m.id(),
-                    m.animalId(),
-                    m.keeperId(),
-                    m.keeperId(),
-                    m.food(),
-                    m.quantityGrams(),
-                    m.eaten().name(),
-                    m.mealAt()
-            );
-        }
     }
 }

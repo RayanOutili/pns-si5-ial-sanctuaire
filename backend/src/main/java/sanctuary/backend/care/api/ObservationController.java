@@ -1,6 +1,5 @@
 package sanctuary.backend.care.api;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -66,45 +65,5 @@ public class ObservationController {
     @GetMapping("/{id}")
     public ObservationView get(@PathVariable UUID id) {
         return ObservationView.of(listObservations.get(id));
-    }
-
-    public record NewObservation(
-            String animalId,
-            String keeperId,
-            String author,
-            String type,
-            String content,
-            String text,
-            Instant observedAt,
-            boolean flagged
-    ) {
-    }
-
-    public record ObservationView(
-            UUID id,
-            String animalId,
-            String author,
-            String keeperId,
-            String type,
-            String text,
-            String content,
-            Instant observedAt,
-            Instant recordedAt,
-            boolean flagged
-    ) {
-        public static ObservationView of(Observation o) {
-            return new ObservationView(
-                    o.id(),
-                    o.animalId(),
-                    o.keeperId(),
-                    o.keeperId(),
-                    o.type().name(),
-                    o.content(),
-                    o.content(),
-                    o.recordedAt(),
-                    o.recordedAt(),
-                    o.isFlagged()
-            );
-        }
     }
 }
