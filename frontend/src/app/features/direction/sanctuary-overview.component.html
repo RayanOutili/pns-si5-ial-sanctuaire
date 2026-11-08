@@ -1,0 +1,83 @@
+<app-header-band spaceId="direction" [owl]="owl()">
+  <div class="heros">
+    <div class="texte">
+      <div class="surtitre">{{ today }}</div>
+      <h1 class="display">Le refuge aujourd'hui</h1>
+      <p>{{ summary() }}</p>
+    </div>
+    <div class="tuile-nuit"><div class="n">{{ animalsCount() }}<small>/ {{ places() }}</small></div><div class="l">animaux accueillis</div></div>
+    <div class="tuile-nuit"><div class="n">{{ alerts().length }}</div><div class="l">{{ alerts().length > 1 ? 'alertes ouvertes' : 'alerte ouverte' }}</div></div>
+    <div class="hulotte"><app-owl [state]="owl()" [size]="52" /><div><b>{{ owlText().title }}</b><span>{{ owlText().text }}</span></div></div>
+  </div>
+</app-header-band>
+
+<div class="page pile">
+  @if (unreachable()) {
+    <p class="message message-erreur">Le serveur ne répond pas. Vérifie que le backend tourne, puis recharge la page.</p>
+  }
+  <div class="haut">
+    <div class="colonne">
+      <div class="entete"><h2 class="titre-page">Les enclos</h2></div>
+      <div class="grille">
+        @for (t of tiles(); track t.enclosure.id) {
+          <article class="carte tuile">
+            <div class="ligne"><b class="titre-carte">{{ t.enclosure.name }}</b><span class="espace"></span><app-status-badge [tone]="t.label ? 'muet' : t.tone" [label]="t.label" /></div>
+            <span class="petit discret">{{ t.meta }}</span>
+            <div class="occupation"><i [style.width.%]="t.fill"></i></div>
+            <div class="capteurs">
+              @for (s of t.sensors; track s.id) {
+                <span class="ligne petit" [style.color]="s.tone === 'normal' ? 'var(--encre-secondaire)' : 'var(--statut-' + s.tone + ')'"><app-icon [name]="s.icon" [size]="16" />{{ s.label }}</span>
+              } @empty {
+                <span class="ligne petit discret"><app-icon name="capteur" [size]="16" />Aucun capteur</span>
+              }
+            </div>
+          </article>
+        }
+      </div>
+    </div>
+    <aside class="colonne-droite">
+      <section class="carte alertes">
+        <h3 class="titre-section">Alertes ouvertes</h3>
+        @for (row of openAlerts(); track row.alert.id) {
+          <div class="ligne alerte">
+            <div class="tuile-icone" [class]="'t-' + row.tone"><app-icon [name]="row.icon" [size]="20" /></div>
+            <div class="espace"><b>{{ row.title }}</b><div class="petit discret">{{ row.where }}. {{ row.who }}</div></div>
+            <b [style.color]="row.tone === 'en-cours' ? 'var(--encre-secondaire)' : 'var(--statut-' + row.tone + ')'">{{ row.age }}</b>
+          </div>
+        } @empty {
+          <p class="vide">Aucune alerte ouverte.</p>
+        }
+      </section>
+      <section class="carte">
+        <h3 class="titre-section">L'équipe</h3>
+        @for (k of team(); track k.name) {
+          <div class="ligne"><app-avatar [name]="k.name" /><div><b>{{ k.name }}</b><div class="petit discret">{{ k.enclosures }}</div></div></div>
+        } @empty {
+          <p class="vide">Aucun soigneur n'est affecté à un enclos.</p>
+        }
+      </section>
+    </aside>
+  </div>
+
+  <section class="carte capteurs-carte">
+    <div>
+      <h3 class="titre-section">Les capteurs</h3>
+      <p class="discret">Un capteur qui se tait trop longtemps endort Hulotte et déclenche une alerte de silence.</p>
+    </div>
+    <table>
+      <thead><tr><th>Capteur</th><th>Ce qu'il mesure</th><th>Où</th><th>État</th></tr></thead>
+      <tbody>
+        @for (row of sensorRows(); track row.sensor.deviceId) {
+          <tr>
+            <td class="id">{{ row.sensor.deviceId }}</td>
+            <td>{{ row.quantity }}</td>
+            <td>{{ row.where }}</td>
+            <td><app-status-badge [tone]="row.tone" [label]="row.state" /></td>
+          </tr>
+        } @empty {
+          <tr><td colspan="4" class="vide">Aucun capteur installé.</td></tr>
+        }
+      </tbody>
+    </table>
+  </section>
+</div>
