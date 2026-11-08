@@ -1,0 +1,46 @@
+/* couleurs relevées sur le site du ZooParc de Beauval avec les mêmes noms que dans Figma */
+:root {
+  --nuit-profonde: #092330;
+  --nuit-moyenne: #0d2c3b;
+  --nuit-claire: #1d485c;
+  --nuit-texte: #98acb6;
+
+  --fond-page: #eef5f8;
+  --fond-brume: #deeef5;
+  --fond-carte: #ffffff;
+  --trait-doux: #d3e2e9;
+
+  --encre-principale: #092330;
+  --encre-secondaire: #4b6472;
+
+  --action-violet: #54479d;
+  --action-violet-fonce: #3f3480;
+  --action-violet-clair: #e7e4f4;
+
+  --accent-or: #deaf00;
+  --accent-or-clair: #fbf1cc;
+
+  --donnee-canard: #0083a0;
+  --donnee-canard-clair: #d6eef3;
+
+  --statut-critique: #c03a33;
+  --statut-critique-vif: #d44740;
+  --statut-critique-clair: #fbe4e2;
+  --statut-attention: #7a5f00;
+  --statut-attention-vif: #deaf00;
+  --statut-attention-clair: #fbf1cc;
+  --statut-en-cours: #54479d;
+  --statut-en-cours-vif: #54479d;
+  --statut-en-cours-clair: #e7e4f4;
+  --statut-normal: #2a6e4c;
+  --statut-normal-vif: #3e9a6c;
+  --statut-normal-clair: #dff0e6;
+  --statut-muet: #4e6774;
+  --statut-muet-vif: #98acb6;
+  --statut-muet-clair: #e6ecef;
+
+  --ombre-carte: 0 10px 30px rgba(9, 35, 48, 0.08), 0 1px 2px rgba(9, 35, 48, 0.06);
+
+  --police-titre: "Neucha", cursive;
+  --police-texte: "Mulish", system-ui, sans-serif;
+}

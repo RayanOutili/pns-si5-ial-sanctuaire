@@ -1,0 +1,118 @@
+.pile {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.calme {
+  flex-direction: row;
+  align-items: center;
+}
+
+.enclos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+.mesures {
+  background: var(--fond-page);
+  border-radius: 16px;
+  padding: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+.mot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mot .ligne {
+  gap: 8px;
+}
+
+.mot .valeur {
+  font-size: 26px;
+  line-height: 30px;
+  font-weight: 800;
+}
+
+.groupe {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.champs {
+  display: flex;
+  gap: 8px;
+}
+
+.champs .champ {
+  flex: 1;
+  min-width: 0;
+}
+
+.champs .quantite {
+  flex: none;
+  width: 120px;
+}
+
+.prevenir {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--accent-or-clair);
+  color: var(--statut-attention);
+  border-radius: 16px;
+  padding: 14px;
+  cursor: pointer;
+}
+
+.interrupteur {
+  appearance: none;
+  flex: none;
+  width: 44px;
+  height: 26px;
+  border-radius: 13px;
+  background: var(--trait-doux);
+  position: relative;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.interrupteur::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--fond-carte);
+  transition: left 0.15s;
+}
+
+.interrupteur:checked {
+  background: var(--action-violet);
+}
+
+.interrupteur:checked::after {
+  left: 21px;
+}
+
+.saisie {
+  display: flex;
+  gap: 14px;
+}
+
+.heure {
+  width: 48px;
+  flex: none;
+  color: var(--action-violet);
+}
