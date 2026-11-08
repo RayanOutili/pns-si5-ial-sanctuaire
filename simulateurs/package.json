@@ -4,11 +4,14 @@
   "private": true,
   "description": "Simulateurs de capteurs pour tester le système sans matériel",
   "scripts": {
+    "scenario": "node scenario.js",
     "sonde-bassin": "node sonde-bassin.js",
     "balance": "node balance.js",
     "porte": "node porte.js",
     "station-climat": "node station-climat.js",
-    "puce-thermique": "node puce-thermique.js"
+    "puce-thermique": "node puce-thermique.js",
+    "balise": "node balise.js",
+    "collier-gps": "node collier-gps.js"
   },
   "dependencies": {
     "mqtt": "^5.16.0"

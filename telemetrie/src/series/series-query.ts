@@ -16,6 +16,9 @@ const QUANTITIES: Record<Quantity, true> = {
   air_temperature: true,
   air_humidity: true,
   body_temperature: true,
+  presence: true,
+  latitude: true,
+  longitude: true,
 };
 export const KNOWN_QUANTITIES = Object.keys(QUANTITIES) as Quantity[];
 

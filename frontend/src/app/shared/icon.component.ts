@@ -23,6 +23,7 @@ import type { IconName } from '../core/wording';
         @case ('patte') { <circle cx="11" cy="4.5" r="2" /><circle cx="18" cy="8.5" r="2" /><circle cx="4.5" cy="8.5" r="2" /><path d="M7.5 15c0-2.6 2-4.8 4.5-4.8s4.5 2.2 4.5 4.8c0 2.2-1.6 3.6-4.5 3.6S7.5 17.2 7.5 15z" /> }
         @case ('valider') { <path d="M20 6 9 17l-5-5" /> }
         @case ('goutte') { <path d="M12 2.7 6.3 9.1a7.5 7.5 0 1 0 11.4 0z" /> }
+        @case ('position') { <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /> }
         @case ('equipe') { <circle cx="9" cy="7" r="4" /><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M16 3.1a4 4 0 0 1 0 7.8M21 21v-2a4 4 0 0 0-3-3.9" /> }
       }
     </svg>

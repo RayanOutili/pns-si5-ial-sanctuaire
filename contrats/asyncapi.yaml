@@ -44,6 +44,8 @@ channels:
           - porte
           - station-climat
           - puce-thermique
+          - balise
+          - collier-gps
       deviceId:
         description: Identifiant du capteur, qui est aussi le nom de son compte MQTT.
     messages:
@@ -57,6 +59,10 @@ channels:
         $ref: '#/components/messages/stationClimat'
       puceThermique:
         $ref: '#/components/messages/puceThermique'
+      balise:
+        $ref: '#/components/messages/balise'
+      collierGps:
+        $ref: '#/components/messages/collierGps'
 
   mesures:
     address: evenements/mesures
@@ -172,12 +178,43 @@ operations:
     title: Le lecteur publie la lecture d'une puce thermique
     description: |
       La puce implantée sous la peau d'un animal est lue quand il passe devant le lecteur de
-      l'abri. Le lecteur publie sous l'identifiant de la puce. Une lecture de plus remplace celle
-      qui manque.
+      l'abri. Le lecteur publie sous l'identifiant de la puce. C'est la santé d'un animal et une
+      lecture dépend de son passage, elle part donc en QoS 1.
     channel:
       $ref: '#/channels/capteurs'
     messages:
       - $ref: '#/channels/capteurs/messages/puceThermique'
+    bindings:
+      mqtt:
+        qos: 1
+        bindingVersion: 0.2.0
+
+  balisePubliePresence:
+    action: send
+    title: La passerelle de l'enclos publie la présence d'une balise
+    description: |
+      La passerelle Bluetooth de l'enclos dit régulièrement si elle capte la balise que porte
+      un animal, sous l'identifiant de la balise. Le constat suivant remplace celui qui manque.
+    channel:
+      $ref: '#/channels/capteurs'
+    messages:
+      - $ref: '#/channels/capteurs/messages/balise'
+    bindings:
+      mqtt:
+        qos: 0
+        bindingVersion: 0.2.0
+
+  collierGpsPubliePosition:
+    action: send
+    title: Un collier GPS publie une position
+    description: |
+      La télémétrie en tire deux mesures, une par canal (`<deviceId>-lat` et `<deviceId>-lon`).
+      Un point pris avec moins de 4 satellites est rejeté. Le point suivant remplace celui
+      qui manque.
+    channel:
+      $ref: '#/channels/capteurs'
+    messages:
+      - $ref: '#/channels/capteurs/messages/collierGps'
     bindings:
       mqtt:
         qos: 0
@@ -431,6 +468,68 @@ components:
             chip: c21
             dC: 384
             ts: 1791574800
+
+    balise:
+      name: balise
+      title: Constat de présence d'une balise
+      contentType: application/json
+      payload:
+        type: object
+        required: [beacon, inRange, at]
+        properties:
+          beacon:
+            type: string
+            description: Identifiant de la balise portée par l'animal.
+          inRange:
+            type: boolean
+            description: Vrai si la passerelle de l'enclos capte la balise.
+          rssi:
+            type: integer
+            description: Force du signal en dBm, absente quand la balise n'est pas captée.
+          at:
+            type: string
+            format: date-time
+            description: Date du constat au format ISO 8601.
+      examples:
+        - name: captee
+          payload:
+            beacon: bl2
+            inRange: true
+            rssi: -71
+            at: '2026-11-08T21:00:00Z'
+
+    collierGps:
+      name: collierGps
+      title: Position brute d'un collier GPS
+      contentType: application/json
+      payload:
+        type: object
+        required: [dev, lat, lon, sat, utc]
+        properties:
+          dev:
+            type: string
+            description: Identifiant du collier.
+          lat:
+            type: number
+            description: Latitude en degrés décimaux.
+          lon:
+            type: number
+            description: Longitude en degrés décimaux.
+          sat:
+            type: integer
+            description: Nombre de satellites utilisés pour le point.
+          utc:
+            type: string
+            format: date-time
+            description: Date du point au format ISO 8601.
+      examples:
+        - name: point
+          payload:
+            dev: g8
+            lat: 43.61562
+            lon: 7.07193
+            sat: 7
+            utc: '2026-11-08T21:00:00Z'
 
     mesure:
       name: mesure

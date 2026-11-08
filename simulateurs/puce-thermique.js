@@ -26,7 +26,7 @@ const client = mqtt.connect(brokerUrl, {
 
 async function sendOnce(celsius) {
   const message = { chip: deviceId, dC: Math.round(celsius * 10), ts: Math.floor(Date.now() / 1000) };
-  await client.publishAsync(topic, JSON.stringify(message), { qos: 0 });
+  await client.publishAsync(topic, JSON.stringify(message), { qos: 1 });
   console.log(`${topic} : ${celsius.toFixed(1)} °C envoyé`);
 }
 

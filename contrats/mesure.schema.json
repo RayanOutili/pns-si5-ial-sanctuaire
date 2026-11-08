@@ -16,7 +16,7 @@
         "id": { "type": "string", "minLength": 1 }
       }
     },
-    "quantity": { "type": "string", "enum": ["water_temperature", "weight", "door_state", "air_temperature", "air_humidity", "body_temperature"] },
+    "quantity": { "type": "string", "enum": ["water_temperature", "weight", "door_state", "air_temperature", "air_humidity", "body_temperature", "presence", "latitude", "longitude"] },
     "value": { "type": "number" },
     "unit": { "type": "string", "minLength": 1 },
     "recordedAt": {

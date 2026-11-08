@@ -5,6 +5,8 @@ import { translateScale } from './scale.translator';
 import { translateDoor } from './door.translator';
 import { translateClimateStation } from './climate-station.translator';
 import { translateThermalChip } from './thermal-chip.translator';
+import { translateBeacon } from './beacon.translator';
+import { translateGpsCollar } from './gps-collar.translator';
 
 // ce que le capteur sait mesurer d'après la fiche du fabricant
 export interface MeasuringRange {
@@ -35,6 +37,11 @@ const models: Record<string, SensorModel> = {
     ranges: { air_temperature: { min: -40, max: 80 }, air_humidity: { min: 0, max: 100 } },
   },
   'puce-thermique': { translate: translateThermalChip, ranges: { body_temperature: { min: 25, max: 45 } } },
+  balise: { translate: translateBeacon, ranges: { presence: { min: 0, max: 1 } } },
+  'collier-gps': {
+    translate: translateGpsCollar,
+    ranges: { latitude: { min: -90, max: 90 }, longitude: { min: -180, max: 180 } },
+  },
 };
 
 function model(sensorType: string): SensorModel {
