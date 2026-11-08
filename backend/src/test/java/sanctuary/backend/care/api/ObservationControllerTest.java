@@ -56,10 +56,36 @@ class ObservationControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(id.toString()))
                 .andExpect(jsonPath("$.animalId").value("nayla"))
+                .andExpect(jsonPath("$.author").value("camille"))
                 .andExpect(jsonPath("$.keeperId").value("camille"))
-                .andExpect(jsonPath("$.type").value("OBSERVATION"))
-                .andExpect(jsonPath("$.content").value("Nayla se repose au soleil"))
+                .andExpect(jsonPath("$.text").value("Nayla se repose au soleil"))
                 .andExpect(jsonPath("$.flagged").value(false));
+    }
+
+    @Test
+    void supportsFrontendFieldNamesAuthorAndText() throws Exception {
+        UUID id = UUID.randomUUID();
+        Instant now = Instant.parse("2026-10-14T12:00:00Z");
+        Observation obs = new Observation(id, "nayla", "camille", ObservationType.OBSERVATION,
+                "Nayla nage vivement", now, true);
+
+        when(recordObservation.handle(eq("nayla"), eq("camille"), eq(ObservationType.OBSERVATION),
+                eq("Nayla nage vivement"), eq(true))).thenReturn(obs);
+
+        api.perform(post("/api/soins/observations")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "animalId": "nayla",
+                                  "author": "camille",
+                                  "text": "Nayla nage vivement",
+                                  "flagged": true
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.author").value("camille"))
+                .andExpect(jsonPath("$.text").value("Nayla nage vivement"))
+                .andExpect(jsonPath("$.flagged").value(true));
     }
 
     @Test
@@ -100,15 +126,15 @@ class ObservationControllerTest {
     }
 
     @Test
-    void listsObservations() throws Exception {
+    void listsObservationsByEnclosureOrAnimal() throws Exception {
         UUID id = UUID.randomUUID();
-        Observation obs = new Observation(id, "nayla", "camille", ObservationType.MEAL,
+        Observation obs = new Observation(id, "nayla", "camille", ObservationType.OBSERVATION,
                 "Repas terminé", Instant.now(), false);
-        when(listObservations.list("nayla")).thenReturn(List.of(obs));
+        when(listObservations.list(eq("bassin-loutres"), any())).thenReturn(List.of(obs));
 
-        api.perform(get("/api/soins/observations?animalId=nayla"))
+        api.perform(get("/api/soins/observations?enclos=bassin-loutres"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].animalId").value("nayla"))
-                .andExpect(jsonPath("$[0].type").value("MEAL"));
+                .andExpect(jsonPath("$[0].author").value("camille"));
     }
 }

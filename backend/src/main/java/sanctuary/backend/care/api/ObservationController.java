@@ -18,7 +18,7 @@ import sanctuary.backend.care.domain.Observation;
 import sanctuary.backend.care.domain.ObservationType;
 
 /**
- * API REST pour la saisie et la consultation des observations et repas des animaux.
+ * API REST pour la saisie et la consultation des observations des animaux.
  * Route : /api/soins/observations
  */
 @RestController
@@ -36,23 +36,29 @@ public class ObservationController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ObservationView record(@RequestBody NewObservation request) {
-        String keeperId = request.keeperId() != null && !request.keeperId().isBlank()
-                ? request.keeperId().trim()
-                : "camille";
+        String keeperId = request.author() != null && !request.author().isBlank()
+                ? request.author().trim()
+                : (request.keeperId() != null && !request.keeperId().isBlank() ? request.keeperId().trim() : "camille");
+
+        String content = request.text() != null && !request.text().isBlank()
+                ? request.text().trim()
+                : request.content();
+
         ObservationType type = ObservationType.fromString(request.type());
         Observation saved = recordObservation.handle(
                 request.animalId(),
                 keeperId,
                 type,
-                request.content(),
+                content,
                 request.flagged()
         );
         return ObservationView.of(saved);
     }
 
     @GetMapping
-    public List<ObservationView> list(@RequestParam(name = "animalId", required = false) String animalId) {
-        return listObservations.list(animalId).stream()
+    public List<ObservationView> list(@RequestParam(name = "enclos", required = false) String enclosureId,
+                                      @RequestParam(name = "animalId", required = false) String animalId) {
+        return listObservations.list(enclosureId, animalId).stream()
                 .map(ObservationView::of)
                 .toList();
     }
@@ -65,8 +71,11 @@ public class ObservationController {
     public record NewObservation(
             String animalId,
             String keeperId,
+            String author,
             String type,
             String content,
+            String text,
+            Instant observedAt,
             boolean flagged
     ) {
     }
@@ -74,9 +83,12 @@ public class ObservationController {
     public record ObservationView(
             UUID id,
             String animalId,
+            String author,
             String keeperId,
             String type,
+            String text,
             String content,
+            Instant observedAt,
             Instant recordedAt,
             boolean flagged
     ) {
@@ -85,8 +97,11 @@ public class ObservationController {
                     o.id(),
                     o.animalId(),
                     o.keeperId(),
+                    o.keeperId(),
                     o.type().name(),
                     o.content(),
+                    o.content(),
+                    o.recordedAt(),
                     o.recordedAt(),
                     o.isFlagged()
             );
