@@ -5,34 +5,99 @@
 Les capteurs publient leurs mesures en MQTT sur un broker EMQX. Un service de télémétrie les
 reçoit, les traduit, les vérifie, les enregistre dans sa propre base et les republie propres
 pour le backend. Côté web, tout passe par Traefik, qui envoie `/api` vers le backend et `/`
-vers le front Angular servi par nginx. On code trois applications, le front, le backend et la télémétrie.
+vers le front Angular servi par nginx. On code trois applications, le front, le backend et la
+télémétrie, plus des simulateurs de capteurs pour la démonstration.
+
+On décrit l'architecture avec le modèle C4, du plus large au plus fin : le système dans son
+environnement, puis ses conteneurs, puis les composants des deux conteneurs qu'on code côté
+serveur. Les décisions qui ont façonné ces vues sont écrites en [ADR](adr/README.md).
+
+### Niveau 1, le contexte
+
+```mermaid
+flowchart TB
+  soigneur(["Soigneur<br/>[Personne]<br/>s'occupe des animaux et des enclos au quotidien"])
+  veto(["Vétérinaire<br/>[Personne]<br/>suit la santé de chaque animal"])
+  direction(["Direction<br/>[Personne]<br/>supervise tout le refuge"])
+  systeme["Système de suivi du refuge<br/>[Système logiciel]<br/>surveille animaux et enclos, lève les alertes, garde soins et dossiers médicaux"]
+  capteurs["Capteurs des fabricants<br/>[Système externe]<br/>sondes, balances, portes, stations climat, puces thermiques, balises, colliers GPS"]
+
+  soigneur -->|"prend en charge les alertes, note observations et repas"| systeme
+  veto -->|"consulte les dossiers, règle les seuils"| systeme
+  direction -->|"regarde l'état du refuge et des capteurs"| systeme
+  capteurs -->|"publient leurs mesures en MQTT, chacun dans son format"| systeme
+```
+
+Les capteurs sont simulés. Les simulateurs publient exactement ce que publierait le vrai matériel,
+dans le format de chaque fabricant et avec le compte de chaque capteur.
+
+### Niveau 2, les conteneurs
 
 ```mermaid
 flowchart LR
-  capteurs["Capteurs"] -->|"MQTT"| emqx["EMQX"]
-  emqx -->|"capteurs/#"| tele["Service de télémétrie"]
-  tele -.->|"toutes les 15 min"| gps["API GPS du fabricant"]
-  tele --> ts[("Base des mesures, TimescaleDB")]
+  nav(["Navigateur<br/>[Personne]"])
+  capteurs["Capteurs ou simulateurs<br/>[Système externe, Node]"]
+  subgraph refuge["Système de suivi du refuge"]
+    traefik["Gateway<br/>[Conteneur : Traefik]<br/>seule entrée web"]
+    front["Front<br/>[Conteneur : Angular, nginx]<br/>trois espaces, mis à jour en direct"]
+    backend["Backend<br/>[Conteneur : Spring Boot, Java 21]<br/>monolithe modulaire, règles d'alerte, soins, dossiers"]
+    tele["Télémétrie<br/>[Conteneur : NestJS, TypeScript]<br/>traduit, vérifie, enregistre, republie"]
+    emqx["Broker<br/>[Conteneur : EMQX]<br/>MQTT, comptes et droits par topic"]
+    ts[("Base des mesures<br/>[Conteneur : TimescaleDB]")]
+    pg[("Base du backend<br/>[Conteneur : PostgreSQL]")]
+  end
+
+  nav -->|"HTTP"| traefik
+  traefik -->|"/"| front
+  traefik -->|"/api, flux d'alertes SSE"| backend
+  capteurs -->|"capteurs/type/id, QoS 0 ou 1"| emqx
+  emqx -->|"messages bruts, session persistante"| tele
   tele -->|"mesures, mesures suspectes, battement"| emqx
-  emqx -->|"mesures, mesures suspectes, battement"| backend["Backend Spring Boot"]
-  backend -->|"associations retenues"| emqx
-  emqx -->|"associations des capteurs"| tele
-  nav["Navigateur"] -->|"HTTP, flux d'alertes"| traefik["Traefik"]
-  traefik -->|"/"| front["Front Angular, nginx"]
-  traefik -->|"/api"| backend
-  backend -->|"séries de mesures en HTTP"| tele
-  backend --> pg[("Base du backend, PostgreSQL")]
+  emqx -->|"mesures, mesures suspectes, battement"| backend
+  backend -->|"associations des capteurs, messages retenus"| emqx
+  emqx -->|"associations"| tele
+  backend -->|"séries de mesures, HTTP"| tele
+  tele --> ts
+  backend --> pg
 ```
 
-Les traits pleins existent dans le code, les pointillés sont ce qui reste à construire. Seule
-l'interrogation de l'API GPS du fabricant reste en pointillés.
+### Niveau 3, les composants du backend et de la télémétrie
+
+Le backend est découpé en un module par bounded context, détaillé dans
+[le backend](#à-lintérieur-du-backend). La télémétrie est un pipeline :
+
+```mermaid
+flowchart LR
+  emqx(["EMQX"])
+  ts[("Base des mesures")]
+  backend(["Backend"])
+  subgraph tele["Télémétrie"]
+    ingestion["Ingestion<br/>[Composant]<br/>un traducteur par modèle de capteur"]
+    coherence["Vérification<br/>[Composant]<br/>cohérence et plage du capteur"]
+    annuaire["Annuaire des capteurs<br/>[Composant]<br/>associations retenues, en mémoire"]
+    stockage["Stockage<br/>[Composant : TypeORM]<br/>mesures, outbox, rejets"]
+    relais["Relais de l'outbox<br/>[Composant]"]
+    battement["Battement de cœur<br/>[Composant]"]
+    api["API séries et rejets<br/>[Composant : HTTP]"]
+  end
+
+  emqx --> ingestion --> coherence --> stockage
+  coherence -->|"à quel sujet"| annuaire
+  emqx -->|"evenements/capteurs/+"| annuaire
+  stockage --> ts
+  relais -->|"lit l'outbox"| ts
+  relais -->|"evenements/mesures et mesures-suspectes"| emqx
+  battement -->|"evenements/telemetrie/vie"| emqx
+  backend -->|"GET /series"| api
+  api --> ts
+```
 
 ### Ce qui tourne aujourd'hui
 
 | Partie | État |
 |---|---|
 | EMQX, avec comptes et droits par topic | en place |
-| Ms télémétrie : traduction, vérification, enregistrement, outbox, messages rejetés, mesures suspectes, battement de cœur, API de séries | en place pour trois modèles de capteur, la sonde de bassin, la balance et le capteur de porte |
+| Ms télémétrie : traduction, vérification, enregistrement, outbox, messages rejetés, mesures suspectes, battement de cœur, API de séries | en place pour sept modèles de capteur : sonde de bassin, balance, capteur de porte, station climat, puce thermique, balise de présence et collier GPS |
 | Base des mesures (TimescaleDB) et base du backend (PostgreSQL) | en place, schéma géré par migrations dans les deux cas |
 | Backend, module Registre : enclos, animaux, affectations, soigneurs, capteurs avec leur fréquence attendue, et publication de leurs associations | en place, avec l'API `/api/registre` |
 | Backend, module Surveillance : plages normales, tolérance, durée minimale même sans nouvelle mesure, alertes et leur prise en charge, télémétrie muette et capteurs muets, flux en direct des alertes | en place, avec les API `/api/alertes`, `/api/alertes/flux`, `/api/surveillance/profils` et `/api/surveillance/telemetrie` |
@@ -41,11 +106,9 @@ l'interrogation de l'API GPS du fabricant reste en pointillés.
 | Backend, module Dossier médical : consultations, traitements, observations signalées, journal des modifications | en place, avec l'API `/api/dossier-medical` |
 | Front Angular : espaces soigneur, vétérinaire et direction, mis à jour en direct | en place, servi par nginx |
 | Traefik | route `/api` vers le backend et `/` vers le front |
-| Simulateurs de la sonde de bassin, de la balance et du capteur de porte | en place |
-| Authentification et protection des routes par rôle | à venir |
-| Balises GPS | à venir |
-
-Le reste du document décrit l'architecture visée, en disant ce qui n'est pas encore construit.
+| Simulateurs des sept capteurs et scénario de démonstration lancé par docker compose | en place |
+| Authentification et protection des routes par rôle | pas développée, voir le README |
+| Indicateurs et tendances sur plusieurs mois, notifications hors des écrans ouverts | pas développés |
 
 ## Pourquoi la télémétrie est un service à part
 
@@ -89,13 +152,21 @@ quatre sortes.
 | `inconsistent` | valeur non numérique, date invalide, date plus de 5 minutes dans le futur | gardé dans la table des messages rejetés |
 | `out_of_sensor_range` | valeur en dehors de ce que le capteur sait mesurer | gardé, et signalé au backend comme mesure suspecte |
 
+Certains capteurs mesurent plusieurs grandeurs dans un même message, comme la station climat
+(température et humidité de l'air) ou le collier GPS (latitude et longitude). Leur traducteur
+rend une mesure par grandeur, et chaque grandeur est un **canal** du boîtier, avec son propre
+identifiant dans le Registre : `h5-t` et `h5-h` pour la station `h5`, `g8-lat` et `g8-lon` pour
+le collier `g8`. Un canal se rattache, se déplace et se tait indépendamment des autres. Le
+message reste vérifié en entier : si un seul canal est inconnu du Registre, tout le message est
+rejeté, pour ne jamais en garder une moitié (voir l'[ADR 0013](adr/0013-capteurs-a-plusieurs-grandeurs.md)).
+
 Les messages rejetés se consultent sur `GET /rejets` du ms télémétrie, avec les paramètres
 `limite` et `type`. Cette route sert à l'équipe et n'est pas exposée par Traefik, et le port de
 la télémétrie n'est ouvert que sur la machine qui fait tourner Docker.
 
-En contrepartie, il y a un service de plus à déployer, et les tableaux de bord devront demander
-les séries de mesures à la télémétrie au lieu de les lire directement. Elle les sert déjà sur
-`GET /series`, décrit plus bas.
+En contrepartie, il y a un service de plus à déployer, et les écrans ne lisent pas les mesures
+directement : le backend relaie leurs demandes à la télémétrie, qui les sert sur `GET /series`,
+décrit plus bas.
 
 ## Les échanges et leurs garanties
 
@@ -103,7 +174,7 @@ les séries de mesures à la télémétrie au lieu de les lire directement. Elle
 
 | Canal | Qui écrit | Qui lit | Contenu | QoS | Retenu |
 |---|---|---|---|---|---|
-| `capteurs/<type>/<id>`, avec `sonde-bassin`, `balance` ou `porte` | chaque capteur, sous son propre compte | télémétrie, en session persistante | format du fabricant | 0 ou 1 selon le capteur | non |
+| `capteurs/<type>/<id>`, avec `sonde-bassin`, `balance`, `porte`, `station-climat`, `puce-thermique`, `balise` ou `collier-gps` | chaque capteur, sous son propre compte | télémétrie, en session persistante | format du fabricant | 0 ou 1 selon le capteur | non |
 | `evenements/mesures` | télémétrie, depuis son outbox | backend, en session persistante | `contrats/mesure.schema.json` | 1 | non |
 | `evenements/mesures-suspectes` | télémétrie, depuis son outbox | backend, en session persistante | `contrats/mesure-suspecte.schema.json` | 1 | non |
 | `evenements/telemetrie/vie` | télémétrie, directement, sans outbox | backend, par une connexion dédiée sans session | `contrats/telemetrie-vie.schema.json` | 0 | non |
@@ -132,19 +203,17 @@ Toutes les données n'ont pas la même importance, donc on ne leur donne pas la 
 
 | Donnée | Garantie entre le capteur et EMQX | Pourquoi |
 |---|---|---|
-| Température et humidité d'enclos | au plus une fois | la suivante arrive 5 min après |
+| Température et humidité de l'air | au plus une fois | le relevé suivant arrive une minute après |
 | Température de l'eau | au plus une fois | idem |
+| Présence d'un animal | au plus une fois | la passerelle redit toutes les 30 secondes si elle capte la balise, et une absence ne compte qu'au bout de 10 minutes |
+| Position GPS | au plus une fois | le point suivant remplace celui qui manque |
 | Porte ou clôture | au moins une fois | un « fermée » perdu donne une fausse alerte, un « ouverte » perdu en cache une vraie |
-| Compteur de passage | au moins une fois | un passage perdu fausse l'occupation pour toujours |
 | Poids | au moins une fois | une pesée est rare |
-| Température corporelle | au moins une fois | c'est la santé d'un animal |
-| Position GPS | appel HTTP | un appel raté est refait au tour suivant |
+| Température corporelle | au moins une fois | c'est la santé d'un animal, et une lecture dépend de son passage devant le lecteur |
 
-Seuls la sonde de bassin, la balance et le capteur de porte ont aujourd'hui un traducteur dans
-la télémétrie. Les simulateurs de la balance et de la porte publient en QoS 1, comme le tableau le
-prévoit. Celui de la sonde de bassin publie lui aussi en QoS 1, alors que la garantie visée pour
-la température de l'eau est QoS 0. Ça ne pose pas de problème, puisque la télémétrie s'abonne en
-QoS 1 et accepte donc les deux.
+Le scénario de démonstration publie chaque capteur avec la garantie du tableau. Le simulateur de
+la sonde de bassin qu'on lance à la main publie, lui, en QoS 1 : la télémétrie s'abonne en QoS 1
+et accepte donc les deux.
 
 Une fois qu'une mesure est acceptée par la télémétrie, elle passe **au moins une fois** jusqu'au
 backend, quel que soit le capteur. Une mesure enregistrée ne doit plus jamais se perdre. C'est le
@@ -234,13 +303,12 @@ Les règles qui transforment ce silence en alerte sont décrites avec
 ## Les séries de mesures
 
 La télémétrie sert l'historique de ses mesures par deux routes HTTP. Elles sont destinées au
-backend, qui assemblera les courbes des tableaux de bord. Elles ne passent pas par Traefik, et
-le port de la télémétrie n'est ouvert que sur la machine qui fait tourner Docker. Le backend ne
-les appelle pas encore.
+backend, qui les relaie au front sur `/api/series` et `/api/series/derniere`. Elles ne passent pas
+par Traefik, et le port de la télémétrie n'est ouvert que sur la machine qui fait tourner Docker.
 
 | Route | Paramètres | Réponse |
 |---|---|---|
-| `GET /series` | `type` (`enclosure` ou `animal`), `id`, `grandeur` (`water_temperature`, `weight` ou `door_state`), `depuis`, `jusqua`, `pas` (`brut`, `heure` ou `jour`), tous obligatoires | pour le pas brut, une liste de points `date`, `valeur`, `unite`. Pour `heure` et `jour`, une liste de tranches `date` (début de la tranche), `moyenne`, `minimum`, `maximum`, `nombre`, `unite` |
+| `GET /series` | `type` (`enclosure` ou `animal`), `id`, `grandeur` (`water_temperature`, `weight`, `door_state`, `air_temperature`, `air_humidity`, `body_temperature`, `presence`, `latitude` ou `longitude`), `depuis`, `jusqua`, `pas` (`brut`, `heure` ou `jour`), tous obligatoires | pour le pas brut, une liste de points `date`, `valeur`, `unite`. Pour `heure` et `jour`, une liste de tranches `date` (début de la tranche), `moyenne`, `minimum`, `maximum`, `nombre`, `unite` |
 | `GET /series/derniere` | `type`, `id` | la dernière mesure de chaque grandeur du sujet : `grandeur`, `valeur`, `unite`, `date`, `capteur`. Une grandeur sans mesure n'apparaît pas |
 
 Les dates s'écrivent en ISO 8601, par exemple `2026-10-01` (minuit UTC) ou
@@ -279,10 +347,9 @@ sont pas toutes traitées de la même façon.
 - La surveillance est en architecture hexagonale, pour que les règles d'alerte se testent sans
   base ni broker. Les soins quotidiens et le dossier médical ont eux aussi un domaine testé sans
   Spring.
-- Les formulaires passent par des contrôleurs qui vérifient les données, puis enregistrent. Ils
-  vérifieront aussi le jeton quand l'authentification sera en place.
-- Les tableaux de bord ne font que lire et assembler ce que savent les autres modules et la
-  télémétrie.
+- Les formulaires passent par des contrôleurs qui vérifient les données, puis enregistrent.
+- Les vues ne font que lire et assembler ce que savent les modules et la télémétrie. C'est le
+  front qui les assemble, et le backend relaie les séries de mesures sans les transformer.
 
 ```mermaid
 flowchart LR
@@ -291,15 +358,15 @@ flowchart LR
   traefik(["Traefik"])
   pg[("Base du backend")]
   subgraph backend["Backend Spring Boot"]
-    ecoute["Écoute des mesures, des mesures suspectes et du battement"]
-    api["Contrôleurs REST"]
-    surveillance["Surveillance"]
-    registre["Registre"]
-    soins["Soins quotidiens"]
-    medical["Dossier médical"]
-    tdb["Tableaux de bord"]
-    auth["Authentification"]
-    notif["Notifications"]
+    ecoute["Écoute MQTT<br/>[Composant : Spring Integration]<br/>mesures, mesures suspectes, battement"]
+    api["Contrôleurs REST<br/>[Composant]"]
+    surveillance["Surveillance<br/>[Composant, hexagonal]"]
+    flux["Flux des alertes<br/>[Composant : SSE]"]
+    registre["Registre<br/>[Composant, en couches]"]
+    soins["Soins quotidiens<br/>[Composant]"]
+    medical["Dossier médical<br/>[Composant]"]
+    series["Relais des séries<br/>[Composant : RestClient]"]
+    auth["Authentification<br/>[non développée]"]
   end
   emqx --> ecoute
   ecoute -->|"mesure vérifiée, battement"| surveillance
@@ -308,21 +375,21 @@ flowchart LR
   medical -->|"existence de l'animal"| registre
   registre -.->|"association capteur, topic retenu"| emqx
   traefik --> api
-  surveillance -.->|"AlerteDéclenchée"| notif
-  soins -.->|"ObservationSignalée"| medical
+  traefik -->|"/api/alertes/flux"| flux
+  surveillance -.->|"AlertChanged"| flux
+  soins -.->|"ObservationFlagged"| medical
   api --> registre & surveillance & soins & medical
-  api --> auth & tdb
-  tdb --> registre & surveillance & soins & medical
-  tdb -->|"séries"| tele
-  notif -->|"push"| api
+  api --> series
+  series -->|"GET /series"| tele
   backend --> pg
-  classDef avenir stroke-dasharray: 5 5
-  class tdb,auth,notif avenir
+  classDef absent stroke-dasharray: 5 5
+  class auth absent
 ```
 
-Les flèches pleines sont des appels, les pointillés des événements. Les blocs en pointillés ne
-sont pas encore construits. Aujourd'hui, `AlerteDéclenchée` est émis par la surveillance mais son
-seul écouteur inscrit l'alerte dans les logs.
+Les flèches pleines sont des appels, les pointillés des événements. Le bloc en pointillés n'est
+pas développé. La surveillance émet `AlertChanged` à chaque ouverture, prise en charge ou
+fermeture d'une alerte, et le flux le pousse aux écrans ouverts une fois la transaction validée.
+Elle émet aussi `AlertRaised`, que seul un journal écoute aujourd'hui.
 
 Le Registre répond à trois questions des autres modules : un animal ou un enclos existe-t-il,
 quels animaux vivent dans un enclos, et quels capteurs sont installés avec leur fréquence
@@ -385,7 +452,8 @@ Les trois réglages sont des propriétés du backend : `monitoring.silence.telem
 - **La fréquence attendue** est une donnée du Registre, `expected_interval_seconds`, réglable à
   l'installation et au déplacement d'un capteur par l'API des capteurs. Elle vaut 300 secondes
   par défaut. Les capteurs de démonstration ont 30 secondes pour la sonde `t7`, 60 pour la balance
-  `b12` et 86 400 (un jour) pour le capteur de porte `p3`. Le Registre garde aussi la date
+  `b12`, 120 pour la station climat et les balises, 300 pour le collier GPS, 600 pour la puce
+  thermique, et 86 400 (un jour) pour le capteur de porte `p3`. Le Registre garde aussi la date
   d'installation, `installed_at`.
 - **Le dernier signe de vie d'un capteur** est la date de réception, par le backend, de son
   dernier message valide, mesure ou mesure suspecte. Elle est gardée en base, dans
@@ -460,17 +528,17 @@ persona, et chaque écran assemble lui-même les API des modules dont il a besoi
 
 | Espace | Ce qu'on y voit | Routes du backend appelées |
 |---|---|---|
-| Soigneur, `/soigneur` | les alertes de ses enclos à prendre en charge, ses enclos avec leurs dernières mesures posées sur leur plage normale, ses animaux, la saisie d'une observation ou d'un repas | `/api/alertes`, `/api/registre`, `/api/surveillance/profils`, `/api/series/derniere`, `/api/soins` |
-| Vétérinaire, `/veterinaire` | la liste des dossiers puis le dossier d'un animal, avec ses alertes, sa courbe de poids sur 30 jours, son journal, ses traitements et ses seuils modifiables | `/api/registre`, `/api/alertes`, `/api/dossier-medical`, `/api/series`, `/api/surveillance/profils` |
-| Direction, `/direction` | les enclos et leur occupation, les alertes ouvertes, l'équipe déduite des affectations, l'état de chaque capteur | `/api/registre`, `/api/alertes` |
+| Soigneur, `/soigneur` | les alertes de ses enclos à prendre en charge, ses enclos avec leurs dernières mesures posées sur leur plage normale (eau, porte, température et humidité de l'air), ses animaux, la saisie d'une observation ou d'un repas | `/api/alertes`, `/api/registre`, `/api/surveillance/profils`, `/api/series/derniere`, `/api/soins` |
+| Vétérinaire, `/veterinaire` | la liste des dossiers puis le dossier d'un animal, avec ses alertes, sa courbe de poids sur 30 jours, sa température heure par heure sur 24 heures s'il porte une puce, son journal, ses traitements et ses seuils modifiables | `/api/registre`, `/api/alertes`, `/api/dossier-medical`, `/api/series`, `/api/surveillance/profils` |
+| Direction, `/direction` | les enclos et leur occupation, les alertes ouvertes, l'équipe déduite des affectations, où sont les animaux d'après leur balise et leur collier GPS, l'état de chaque capteur | `/api/registre`, `/api/alertes`, `/api/series/derniere` |
 
 Les écrans se mettent à jour seuls. Ils écoutent le flux `/api/alertes/flux` et relisent les
 alertes à chaque changement, et la chouette Hulotte affichée dans le bandeau suit l'état de la
 télémétrie donné par `/api/surveillance/telemetrie`. Elle veille, s'inquiète quand une alerte
 attend quelqu'un, et s'endort quand la télémétrie se tait.
 
-En attendant l'authentification, chaque espace utilise une identité de démonstration, celle qui
-signe les prises en charge et les saisies.
+L'authentification n'est pas développée. Chaque espace utilise une identité de démonstration,
+celle qui signe les prises en charge et les saisies.
 
 ## Quatre flux en détail
 
@@ -491,7 +559,7 @@ sequenceDiagram
   Tele->>EMQX: mesure propre sur evenements/mesures (relais de l'outbox)
   EMQX->>Surveillance: mesure vérifiée
   Surveillance->>Surveillance: hors de 18 à 23 °C depuis assez longtemps ?
-  Surveillance-)Surveillance: AlerteDéclenchée, écrite dans les logs
+  Surveillance-)Surveillance: AlertChanged, poussée aux écrans ouverts par le flux
 ```
 
 Une valeur que le capteur ne sait pas mesurer :
@@ -554,9 +622,9 @@ sequenceDiagram
 Si l'ajout au dossier échoue, la soigneuse reçoit quand même le 201 et l'observation reste côté
 soins seulement.
 
-Une soigneuse se connecte et consulte sa journée. Ce flux est celui visé : la connexion et les
-tableaux restent à construire, alors que les observations existent déjà (les appels passent par
-Traefik, omis ici) :
+Une soigneuse se connecte et consulte sa journée. Ce flux est celui visé : tout existe sauf la
+connexion, qui n'est pas développée, chaque espace prenant une identité de démonstration (les
+appels passent par Traefik, omis ici) :
 
 ```mermaid
 sequenceDiagram
@@ -596,197 +664,12 @@ sequenceDiagram
 | Broker | EMQX | MQTT est léger et adapté aux capteurs. EMQX gère les sessions persistantes, les messages retenus, les comptes et les droits par topic dont on se sert |
 | Gateway | Traefik | une seule entrée côté web, configurée depuis docker compose |
 | Bases | TimescaleDB et PostgreSQL | TimescaleDB pour les mesures dans le temps, avec ses agrégats continus pour les séries, PostgreSQL pour le reste du métier et les comptes |
-| Authentification | JWT avec Spring Security (à venir) | standard, pas de serveur d'identité à faire tourner |
+| Authentification | JWT avec Spring Security, prévu mais pas développé | standard, pas de serveur d'identité à faire tourner |
 | Contrats | JSON Schema et AsyncAPI | le format des messages écrit une seule fois, vérifié des deux côtés, et les topics décrits dans un fichier validé par la CI |
 | Tests et CI | JUnit, ArchUnit, Jest, GitHub Actions | tests, règles d'architecture et build des trois applications à chaque push |
-| Déploiement | Docker Compose, et nginx pour servir le front | tout se lance avec une commande |
+| Déploiement | Docker Compose, et nginx pour servir le front | tout se lance avec une commande, simulateurs de capteurs compris |
 
-## Nos choix et les alternatives écartées
+## Les décisions d'architecture
 
-### Deux langages
-
-Le backend et la télémétrie n'utilisent pas la même stack, et c'est voulu. Le backend porte la
-logique métier et le découpage en bounded contexts, et Spring Boot y apporte un cadre solide pour
-les transactions, l'injection de dépendances et l'accès aux données. La télémétrie ne fait que
-recevoir, vérifier, enregistrer et republier des messages, un travail d'entrées et de sorties pour
-lequel Node est léger et efficace. Les deux ne se parlent que par trois messages MQTT et un appel
-HTTP pour les séries, relayé par le backend, dont le format est décrit en JSON Schema dans le dossier
-`contrats`. Le prix à payer est deux chaînes d'outils, Maven et npm.
-
-### Un seul broker
-
-EMQX sert à la fois pour les capteurs et pour les événements entre la télémétrie et le backend.
-Un second broker n'aurait d'intérêt que s'il apportait une fonctionnalité dont on a besoin et
-qu'EMQX n'a pas.
-
-| Broker | Ce qu'il apporterait | Pourquoi on ne le prend pas |
-|---|---|---|
-| Kafka | relire l'historique des messages, de très gros volumes | l'historique est déjà dans TimescaleDB, et notre volume est faible |
-| RabbitMQ ou ActiveMQ Artemis | nouveaux essais et file des messages qu'on n'arrive pas à traiter | on obtient la même chose avec la table des messages rejetés et l'outbox de la télémétrie |
-
-Si le refuge grandissait au point d'avoir besoin de relire les messages ou de traiter les règles
-d'alerte en continu sur des fenêtres de temps, Kafka deviendrait pertinent.
-
-### Une seule instance de télémétrie
-
-On aurait pu lancer plusieurs instances de la télémétrie qui se partagent les messages avec un
-abonnement partagé d'EMQX. On ne le fait pas : quand l'unique instance d'un groupe partagé
-s'arrête, EMQX jette le message qu'elle n'avait pas encore acquitté, alors qu'il le garde pour un
-abonnement simple en session persistante. Ce serait justement perdre des mesures lors d'un
-redémarrage. On a donc un abonnement simple, et une seule instance.
-
-La contrepartie est qu'on ne peut pas répartir la charge entre plusieurs instances, et que la
-télémétrie est un point unique de défaillance, qu'on compense par la reprise décrite plus haut.
-À notre volume, une instance suffit largement. Passer à plusieurs demanderait de revoir ce point.
-
-### Des migrations plutôt qu'un script d'initialisation
-
-La base des mesures était d'abord créée par un script SQL monté dans le conteneur
-PostgreSQL. Ce genre de script ne s'exécute que sur une base vide, à la première création du
-volume. Pour changer le schéma sur une base qui existe déjà, il aurait fallu intervenir à la
-main. Le schéma est maintenant décrit par des migrations TypeORM, numérotées et jouées au
-démarrage de la télémétrie, comme Flyway le fait côté backend.
-
-| Migration | Ce qu'elle fait |
-|---|---|
-| `MeasurementsTable` | la table des mesures en hypertable TimescaleDB, reprise de l'ancien script |
-| `Outbox` | la table de l'outbox |
-| `RejectedMessages` | la table des messages rejetés |
-| `OutOfSensorRange` | ajoute le type de rejet pour une valeur hors de la plage du capteur |
-
-La première migration est écrite pour passer sans rien changer sur une base créée par l'ancien
-script. La synchronisation automatique de TypeORM est désactivée, pour que le schéma ne change
-que par une migration relue.
-
-### Une outbox plutôt qu'une publication directe
-
-Publier juste après l'enregistrement est plus court à écrire, mais laisse un trou si la
-télémétrie s'arrête entre les deux. Garder le message dans la même transaction que la mesure
-l'évite. Le prix est une table de plus, des doublons possibles quand un arrêt tombe entre la
-publication et le marquage, et un décalage d'une seconde au plus quand le relais doit rattraper
-un retard. Les doublons sont déjà absorbés par le backend.
-
-### Des bornes par plage de mesure du capteur
-
-La télémétrie ne juge pas si une valeur est plausible pour le milieu. Elle sait seulement ce que
-chaque capteur peut mesurer, d'après la fiche de son fabricant : de -20 à 100 °C pour la sonde de
-bassin, de 0 à 300 kg pour la balance, 0 ou 1 pour la porte. Ce qui est plausible ou non pour un
-bassin ou pour un animal se règle dans la surveillance, avec les plages normales que le
-vétérinaire ajuste pour chaque sujet. Une règle métier ne vit ainsi qu'à un endroit.
-
-### Des mesures suspectes plutôt que des mesures rejetées
-
-Une valeur que le capteur ne sait pas mesurer, par exemple 150 °C pour une sonde de bassin,
-peut aussi bien être une panne qu'une vraie urgence, comme un incendie près du bassin. Se
-contenter de la rejeter dans un log n'est pas acceptable. La télémétrie la garde donc hors des
-courbes, avec sa raison, et la publie sur `evenements/mesures-suspectes`. Le backend ouvre une
-alerte « à vérifier sur place », une seule à la fois par sujet et par grandeur, et quelqu'un doit
-aller voir et la résoudre.
-
-### Un battement de cœur plutôt que le seul contrôle de santé
-
-Le contrôle de santé Docker de la télémétrie répond à la machine, qui peut redémarrer un
-conteneur arrêté mais ne prévient personne. Le battement de cœur passe par le bus et arrive
-jusqu'à la surveillance, qui le traite comme le reste : une alerte, avec une personne qui la
-prend en charge. Il coûte un message toutes les 30 secondes, sans outbox ni rejeu.
-
-### Un silence mesuré à la fréquence de chaque capteur
-
-Un délai unique pour tous les capteurs serait faux pour la plupart : une sonde qui envoie toutes
-les 30 secondes et une balance qui pèse rarement n'ont pas le même silence normal. Chaque capteur
-a donc sa fréquence attendue dans le Registre, et il est muet au-delà de trois fois cette
-fréquence. Le facteur de 3 laisse passer un ou deux messages perdus, ce que le QoS 0 permet
-déjà. Les capteurs à événements, comme la porte, restent mal servis : voir les limites de
-[la surveillance du silence](#le-silence-télémétrie-muette-et-capteurs-muets).
-
-### Des comptes et des droits sur le broker
-
-Au départ, n'importe quel client pouvait se connecter au broker et publier n'importe où, par
-exemple un faux message sur `evenements/mesures` ou une association détournée. EMQX demande
-maintenant un compte, déclaré dans `emqx/utilisateurs.csv` : un par capteur, nommé comme son
-identifiant, et un par service, `telemetry` et `backend`. Les droits de chaque compte sont dans
-`emqx/droits.conf` : le fichier est lu dans l'ordre, tout ce qui n'est pas autorisé est refusé,
-et une publication refusée est ignorée sans déconnecter le client.
-
-| Compte | Peut publier | Peut s'abonner |
-|---|---|---|
-| un capteur | `capteurs/+/<son identifiant>` | rien |
-| `telemetry` | `evenements/mesures`, `evenements/mesures-suspectes` | `capteurs/#`, `evenements/capteurs/+` |
-| `backend` | `evenements/capteurs/+` | `evenements/mesures`, `evenements/mesures-suspectes` |
-
-Les comptes du dépôt sont des comptes de démonstration, avec des mots de passe qui ne doivent pas
-servir ailleurs. On a gardé l'authentification par mot de passe intégrée à EMQX, sans service
-d'identité en plus. Des certificats clients seraient plus solides mais demandent de gérer des clés
-pour chaque capteur. Le port MQTT, lui, n'est pas chiffré : voir [l'analyse des
-risques](risques.md).
-
-### Ce qui est exposé sur le réseau
-
-Dans `docker-compose.yml`, seuls Traefik (port 80) et le port MQTT d'EMQX (1883) sont ouverts à
-toute la machine, puisque les capteurs et le web viennent du réseau. Le dashboard d'EMQX, la
-télémétrie et les deux bases sont liés à `127.0.0.1` : on n'y accède que depuis la machine qui
-fait tourner Docker. Le backend n'a pas de port publié, on ne le joint que par Traefik, et
-Traefik n'expose plus son propre dashboard.
-
-### Deux bases
-
-Toutes nos données sont des données métier, mesures comprises. On les range dans deux bases
-parce qu'elles n'ont pas le même profil.
-
-| Base | Ce qu'elle contient | Appartient à |
-|---|---|---|
-| Base des mesures (TimescaleDB) | les mesures dans le temps, écrites en continu, l'outbox et les messages rejetés | la télémétrie |
-| Base du backend (`backend-db`, PostgreSQL) | registre, surveillance, soins et dossier médical, avec un schéma par module (`registry`, `monitoring`, `care`, `medical`). Les comptes viendront avec leur module | le backend |
-
-Les comptes ne seront donc jamais dans la même base que les mesures. Si la base du backend
-tombe, les mesures continuent d'être enregistrées.
-
-On avait d'abord pensé à SQLite. On l'a abandonné : il n'accepte qu'une écriture à la fois alors
-que les capteurs écrivent en continu, et il n'a rien de prévu pour les séries temporelles. On a
-aussi regardé InfluxDB, mais c'est un autre moteur avec son propre langage de requête, alors que
-TimescaleDB reste du PostgreSQL, avec le même SQL et les mêmes outils pour nos deux bases.
-
-### Un monolithe modulaire en paquets
-
-Les modules du backend sont des paquets d'un seul projet Maven, plutôt qu'un projet Maven par
-module. C'est plus simple à construire et suffisant pour notre taille. La contrepartie est que
-rien n'empêche un module d'en importer un autre. Un test ArchUnit le vérifie à chaque build. Il
-échoue si un domaine dépend de Spring ou de la base, si un cas d'usage dépend d'un contrôleur ou
-d'un adaptateur, si un module touche à l'intérieur du Registre au lieu de passer par ses services,
-si le Dossier médical connaît des Soins autre chose que l'événement d'une observation signalée, ou
-s'il apparaît un cycle entre modules. Le Registre, sous-domaine support en couches simples, échappe
-aux règles hexagonales.
-
-### Pas de serveur d'identité
-
-Les comptes et les rôles seront gérés par le module Authentification avec Spring Security et des
-jetons JWT, qui reste à construire. Un serveur comme Keycloak apporterait la connexion unique et
-la double authentification, mais c'est un service de plus à faire tourner pour trois rôles et un
-système interne. En attendant, l'API du backend n'a aucune authentification.
-
-### Des tableaux assemblés à la demande
-
-Chaque vue est assemblée au moment où on l'ouvre, à partir des API des modules et de la
-télémétrie. Une
-séparation complète entre écriture et lecture, avec des vues tenues à jour par les événements,
-serait plus rapide à grande échelle. À notre taille, l'assemblage à la demande reste rapide et bien
-plus simple. Une route de tableau par vue côté backend reste possible si un écran devient trop
-bavard. Les tendances sur plusieurs mois sont déjà précalculées par les agrégats continus de TimescaleDB.
-
-### Un flux d'événements plutôt que WebSocket
-
-Les alertes ne vont que du backend vers le front. Un flux d'événements envoyés par le serveur, une
-simple réponse HTTP qui reste ouverte, suffit donc. Il passe tel quel par Traefik, le navigateur
-le rouvre seul s'il se coupe, et il ne demande aucune bibliothèque de plus. WebSocket avec STOMP
-servirait si le front devait aussi envoyer des messages en continu, ce qui n'est pas le cas. Le
-flux ne porte que l'identifiant et le statut de l'alerte, et l'écran relit ensuite les données par
-les routes habituelles, ce qui garde une seule source de vérité.
-
-### Le backend relaie les séries
-
-Le front ne parle qu'au backend, qui relaie à la télémétrie les demandes d'historique sans les
-transformer. La télémétrie reste seule propriétaire des mesures et de leurs agrégats, elle n'est
-pas exposée sur le réseau, et le front garde une seule porte d'entrée. Quand la télémétrie ne
-répond pas, le backend renvoie une erreur 503 claire et l'écran affiche « pas de mesure » au lieu
-de planter.
-
+Chaque décision qui engage l'architecture est écrite en ADR, avec son contexte, les alternatives
+écartées et ses conséquences. La liste est dans [le dossier des ADR](adr/README.md).
