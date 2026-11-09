@@ -42,7 +42,11 @@ telemetrie/src/
       pool-probe.translator.ts         sonde de bassin
       scale.translator.ts              balance
       door.translator.ts               capteur de porte
-      index.ts                         choix du traducteur et plage de mesure de chaque capteur
+      climate-station.translator.ts    station climat, deux canaux par message
+      thermal-chip.translator.ts       puce thermique
+      beacon.translator.ts             balise de présence
+      gps-collar.translator.ts         collier GPS, deux canaux par message
+      index.ts                         choix du traducteur et plage de mesure de chaque grandeur
     consistency/       rejet des valeurs et des dates incohérentes, repérage des valeurs hors plage
   registry/          annuaire des capteurs, rempli par les associations du Registre
   storage/           base des mesures
@@ -81,7 +85,9 @@ Elles se jouent toutes seules au démarrage du ms. Pour changer le schéma, on a
 classe de migration à la liste de `storage.module.ts`, sans modifier une migration déjà jouée.
 
 Ajouter un modèle de capteur revient à ajouter un traducteur dans `translators/` et à
-l'enregistrer dans `translators/index.ts` avec la plage de mesure du capteur. Si sa grandeur est
+l'enregistrer dans `translators/index.ts` avec la plage de mesure de chacune de ses grandeurs.
+Un traducteur rend une mesure, ou plusieurs quand le capteur en envoie plusieurs dans un même
+message, une par canal. Si sa grandeur est
 nouvelle, il faut aussi l'ajouter au type `Quantity` et aux enums des schémas du dossier
 `contrats`. Le reste du pipeline ne change pas.
 
@@ -202,7 +208,7 @@ contrats/
 Les deux applications vérifient leurs messages contre ces schémas, dans leurs tests et à la
 réception. Le backend les embarque dans son jar au moment du build, et la télémétrie les copie
 dans son image. Le fichier AsyncAPI référence les schémas, et décrit en plus les messages bruts
-des trois modèles de capteur. La CI le valide.
+des sept modèles de capteur. La CI le valide.
 
 ## Le broker
 
@@ -221,11 +227,19 @@ identifiant.
 
 ```
 simulateurs/
-  sonde-bassin.js   sonde de température de bassin, identifiant t7 par défaut
-  balance.js        balance, identifiant b12 par défaut
-  porte.js          capteur de porte, identifiant p3 par défaut
-  package.json      dépendance mqtt, et un script npm par simulateur
+  scenario.js         la démo, tous les capteurs du bassin en même temps, lancée par docker compose
+  sonde-bassin.js     sonde de température de bassin, identifiant t7 par défaut
+  balance.js          balance, identifiant b12 par défaut
+  porte.js            capteur de porte, identifiant p3 par défaut
+  station-climat.js   station climat de l'abri, identifiant h5 par défaut
+  puce-thermique.js   lecteur de la puce thermique de Nayla, identifiant c21 par défaut
+  balise.js           passerelle qui capte la balise d'une loutre, identifiant bl2 par défaut
+  collier-gps.js      collier GPS d'Oscar, identifiant g8 par défaut
+  Dockerfile          image des simulateurs, qui lance le scénario par défaut
+  package.json        dépendance mqtt, et un script npm par simulateur
 ```
 
 Chaque simulateur se connecte avec le compte de son capteur et publie au format du fabricant.
-Leurs options sont décrites dans le [README](../README.md#démo-sans-capteur).
+Le scénario suit l'heure de la journée avec un peu de bruit et reste dans les plages normales.
+Les simulateurs à lancer à la main servent à provoquer une alerte, leurs options sont décrites
+dans le [README](../README.md#provoquer-une-alerte).

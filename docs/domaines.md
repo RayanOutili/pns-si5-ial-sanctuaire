@@ -18,12 +18,12 @@ Elle décide de la garantie de livraison de chaque capteur, détaillée dans
 
 | Donnée | D'où elle vient | Comment elle arrive | Fréquence prévue | Peut-elle manquer ? | Contexte |
 |---|---|---|---|---|---|
-| Température et humidité de l'enclos | capteur d'enclos | MQTT | toutes les 5 min | oui, la suivante arrive 5 min après | Télémétrie |
+| Température et humidité de l'air d'un enclos | station climat | MQTT, les deux dans un même message | toutes les minutes | oui, le relevé suivant arrive une minute après | Télémétrie |
 | Température de l'eau du bassin | sonde de bassin | MQTT | toutes les 5 min | oui, pour la même raison | Télémétrie |
 | Poids | balance ou mangeoire connectée | MQTT | à chaque pesée | non, une pesée est rare | Télémétrie |
-| Température corporelle | capteur individuel | MQTT | toutes les 15 min | non, c'est la santé d'un animal | Télémétrie |
-| Position GPS | balise de l'animal | on interroge l'API du fabricant | toutes les 15 min | oui, on réinterroge au tour suivant | Télémétrie |
-| Présence dans un enclos collectif | compteur de passage | MQTT | à chaque passage | non, un passage perdu fausse le compte | Télémétrie |
+| Température corporelle | puce thermique implantée, lue à l'entrée de l'abri | MQTT | à chaque passage de l'animal | non, c'est la santé d'un animal | Télémétrie |
+| Position GPS | collier de l'animal | MQTT, latitude et longitude dans un même message | toutes les 30 s | oui, le point suivant remplace celui qui manque | Télémétrie |
+| Présence d'un animal dans son enclos | balise portée par l'animal, captée par la passerelle de l'enclos | MQTT | toutes les 30 s | oui, une absence ne compte qu'au bout de 10 min | Télémétrie |
 | Porte ou clôture | capteur de porte | MQTT | à chaque ouverture ou fermeture | non, un « fermée » perdu donne une fausse alerte | Télémétrie |
 | Silence d'un capteur | calculé par le système | | quand un capteur n'a rien envoyé depuis plus de trois fois sa fréquence attendue | non | Surveillance |
 | Battement de cœur de la télémétrie | télémétrie | MQTT | toutes les 30 s | oui, le suivant arrive 30 s après | Télémétrie |
@@ -32,16 +32,15 @@ Elle décide de la garantie de livraison de chaque capteur, détaillée dans
 | Consultations, traitements | vétérinaire | formulaire | à la demande | non | Dossier médical |
 | Seuils d'alerte | vétérinaire | formulaire | rarement | non | Surveillance |
 | Animaux, enclos, capteurs installés avec leur fréquence attendue, affectations | direction | formulaire | rarement | non | Registre |
-| Comptes et rôles | direction | formulaire | rarement | non | Authentification |
+| Comptes et rôles (pas développés) | direction | formulaire | rarement | non | Authentification |
 | Alertes | calculées par le système | | dès qu'une règle est dépassée | non | Surveillance |
-| Indicateurs et tendances | calculés par le système | | à l'ouverture du tableau de bord | recalculés à chaque fois | Tableaux de bord |
+| Indicateurs et tendances (pas développés) | calculés par le système | | à l'ouverture du tableau de bord | recalculés à chaque fois | Tableaux de bord |
 | Historique des mesures | agrégats de la base des mesures | API HTTP de la télémétrie | à la demande | recalculé à chaque fois | Télémétrie |
 
-Les fréquences sont des hypothèses de départ, à ajuster avec les vrais capteurs.
+Les fréquences sont celles de la démonstration, à ajuster avec les vrais capteurs.
 
-Aujourd'hui, la télémétrie sait traduire trois modèles de capteur : la sonde de bassin, la
-balance et le capteur de porte. Les autres lignes du tableau décrivent le besoin, pas ce qui est
-déjà construit.
+La télémétrie sait traduire sept modèles de capteur : la sonde de bassin, la balance, le capteur
+de porte, la station climat, la puce thermique, la balise de présence et le collier GPS.
 
 ## Fonctionnalités du système
 
@@ -59,11 +58,8 @@ comptes.
 Un point important à respecter : pouvoir ajouter un nouvel enclos ou un nouvel animal sans avoir
 à retoucher le code des tableaux de bord existants.
 
-Aujourd'hui, le backend permet de gérer le Registre (enclos, animaux, affectations, soigneurs,
-capteurs), la surveillance (plages normales, alertes, prise en charge, capteurs muets et
-télémétrie muette), les soins quotidiens (observations, repas) et le dossier médical
-(consultations, traitements, observations signalées, journal). Les écrans, les comptes et les
-tableaux de bord restent à construire.
+Tout cela est construit, avec un espace du front par persona, sauf la gestion des comptes et les
+tendances sur plusieurs mois. Le README liste ce qui n'est pas développé.
 
 ## Langage commun
 
@@ -82,8 +78,9 @@ est écrit en anglais, le nom utilisé dans le code est donné entre parenthèse
 | Plage de mesure du capteur | ce que le capteur sait mesurer d'après son fabricant, par exemple de -20 à 100 °C pour une sonde de bassin |
 | Mesure suspecte | une valeur en dehors de la plage de mesure du capteur, soit une panne soit une urgence réelle. Elle n'entre pas dans les courbes |
 | Message rejeté | un message de capteur qu'on ne peut pas transformer en mesure, gardé avec la raison du rejet |
-| Règle de tendance (à venir) | une variation maximale sur une période, par exemple -5 % de poids en 14 jours |
-| Zone de l'enclos (à venir) | le périmètre GPS dans lequel un animal doit rester |
+| Canal | une grandeur d'un capteur qui en mesure plusieurs, avec son propre identifiant, par exemple `h5-t` pour la température de la station climat `h5` |
+| Présence | le fait qu'un animal soit capté dans son enclos par la passerelle, grâce à la balise qu'il porte |
+| Règle de tendance (pas développée) | une variation maximale sur une période, par exemple -5 % de poids en 14 jours |
 | Profil de surveillance (MonitoringProfile) | l'ensemble des règles qui s'appliquent à un sujet |
 | Alerte (Alert) | le constat qu'une règle n'est pas respectée |
 | Alerte « à vérifier sur place » | l'alerte ouverte par une mesure suspecte, qu'une personne ferme après être passée voir |
@@ -131,7 +128,7 @@ On a deux sous-domaines cœur.
 Aujourd'hui, la Télémétrie, le Registre, la Surveillance, les Soins quotidiens et le Dossier
 médical sont construits. Les Tableaux de bord sont les trois espaces du front, qui assemblent les
 API des modules. Les Notifications se limitent au flux en direct des alertes. L'Authentification
-reste à venir.
+n'est pas développée.
 
 Un bounded context est une frontière à l'intérieur de laquelle un modèle et son langage restent
 cohérents. C'est pour cette raison que le sous-domaine Santé de l'animal a deux contextes. Le
@@ -163,7 +160,6 @@ toute l'architecture, microservice de télémétrie et systèmes extérieurs com
 ```mermaid
 flowchart LR
   capteurs(["Capteurs des fabricants"])
-  gpsApi(["API GPS du fabricant"])
 
   subgraph ms["Microservice de télémétrie"]
     telemetrie["Télémétrie"]
@@ -180,12 +176,11 @@ flowchart LR
   end
 
   capteurs -->|"format du fabricant, traduit par la télémétrie"| telemetrie
-  gpsApi -->|"format du fabricant, traduit par la télémétrie"| telemetrie
   registre -->|"association, contrat JSON Schema"| telemetrie
   telemetrie -->|"MesureEnregistrée, contrat JSON Schema"| surveillance
   telemetrie -->|"mesure suspecte, contrat JSON Schema"| surveillance
   telemetrie -->|"battement de cœur, contrat JSON Schema"| surveillance
-  telemetrie -.->|"séries de mesures, API HTTP, pas encore appelée"| tdb
+  telemetrie -->|"séries de mesures, API HTTP relayée par le backend"| tdb
   registre -->|"sujets connus, occupants d'un enclos, capteurs"| surveillance
   registre -->|"existence de l'animal"| soins
   registre -->|"existence de l'animal"| medical
@@ -201,19 +196,18 @@ flowchart LR
 | Upstream | Downstream | Ce qui passe | Contrat | Protection du downstream |
 |---|---|---|---|---|
 | Capteurs des fabricants | Télémétrie | messages bruts | le format de chaque fabricant, qu'on subit | couche anticorruption |
-| API GPS du fabricant | Télémétrie | positions | le format du fabricant | couche anticorruption |
 | Registre | Télémétrie | quel capteur pour quel sujet | `contrats/association-capteur.schema.json` | message vérifié contre le schéma |
 | Télémétrie | Surveillance | MesureEnregistrée | `contrats/mesure.schema.json` | message vérifié contre le schéma |
 | Télémétrie | Surveillance | mesure suspecte | `contrats/mesure-suspecte.schema.json` | message vérifié contre le schéma |
 | Télémétrie | Surveillance | battement de cœur | `contrats/telemetrie-vie.schema.json` | message vérifié contre le schéma |
-| Télémétrie | Tableaux de bord (à venir) | séries de mesures | API HTTP `GET /series`, disponible côté télémétrie | |
+| Télémétrie | Tableaux de bord | séries de mesures | API HTTP `GET /series`, relayée par le backend sur `/api/series` | le front ne parle qu'au backend |
 | Registre | Surveillance | savoir si un sujet existe, quels animaux vivent dans un enclos, quels capteurs sont installés et leur fréquence attendue | service exposé par le Registre | la surveillance ne lit pas les tables du Registre |
 | Registre | Soins quotidiens, Dossier médical | savoir si un animal existe | service exposé par le Registre | ces modules ne lisent pas les tables du Registre |
 | Registre | Surveillance | AnimalTransféré (prévu, pas encore émis) | événement interne au backend | |
 | Surveillance | Notifications | AlerteDéclenchée | événement interne au backend | |
 | Soins quotidiens | Dossier médical | ObservationSignalée (`ObservationFlagged` dans le code), avec tout le contenu de l'observation | événement interne au backend | le dossier ne lit jamais les tables des soins |
 | Registre, Surveillance, Soins, Dossier médical | Tableaux de bord | ce que chaque vue doit afficher | services exposés par chaque module | |
-| Authentification (à venir) | tous les modules exposés | rôle de l'utilisateur | jeton JWT | |
+| Authentification (pas développée) | tous les modules exposés | rôle de l'utilisateur | jeton JWT | |
 
 La Télémétrie joue le rôle de **couche anticorruption** (Anti-Corruption Layer). Chaque
 fabricant a son propre format, et la télémétrie le traduit et le vérifie, si bien que ces
@@ -314,13 +308,17 @@ flowchart LR
 | Battement de cœur | publié à part des mesures, en QoS 0, sans outbox. Il ne dit rien du monde, seulement que la télémétrie tourne |
 | Séries | l'historique d'un sujet pour une grandeur, brut ou agrégé par heure et par jour (moyenne, minimum, maximum, nombre de mesures), servi par l'API `GET /series` |
 
-Les trois modèles de capteur gérés :
+Les sept modèles de capteur gérés :
 
 | Modèle | Topic | Message brut | Mesure produite | Plage du capteur | Garantie visée |
 |---|---|---|---|---|---|
 | Sonde de bassin | `capteurs/sonde-bassin/<id>` | `dev`, `v` en centièmes de degré, `u` valant `cC`, `ts` en secondes | température de l'eau en °C | -20 à 100 °C | au plus une fois |
 | Balance | `capteurs/balance/<id>` | `dev`, `w` en grammes, `u` valant `g`, `ts` en secondes | poids en kg | 0 à 300 kg | au moins une fois |
 | Capteur de porte | `capteurs/porte/<id>` | `id`, `etat` valant `ouverte` ou `fermee`, `horodatage` en ISO 8601 | état de la porte, 1 ouverte et 0 fermée | 0 à 1 | au moins une fois |
+| Station climat | `capteurs/station-climat/<id>` | `sn`, `temp` en °C, `hum` en %, `time` en ISO 8601 | température de l'air sur le canal `<id>-t` et humidité sur le canal `<id>-h` | -40 à 80 °C, 0 à 100 % | au plus une fois |
+| Puce thermique | `capteurs/puce-thermique/<id>` | `chip`, `dC` en dixièmes de degré, `ts` en secondes | température corporelle en °C | 25 à 45 °C | au moins une fois |
+| Balise de présence | `capteurs/balise/<id>` | `beacon`, `inRange` vrai ou faux, `rssi` en dBm, `at` en ISO 8601 | présence, 1 captée et 0 absente | 0 à 1 | au plus une fois |
+| Collier GPS | `capteurs/collier-gps/<id>` | `dev`, `lat` et `lon` en degrés, `sat` le nombre de satellites, `utc` en ISO 8601 | latitude sur le canal `<id>-lat` et longitude sur le canal `<id>-lon`. Un point à moins de 4 satellites est rejeté | -90 à 90°, -180 à 180° | au plus une fois |
 
 Le sujet d'une mesure est fixé au moment où elle arrive. Si un animal change d'enclos plus
 tard, son historique reste juste.
@@ -358,8 +356,8 @@ Les règles du dossier médical :
 Le dossier médical reçoit les observations signalées par les soigneurs, grâce à l'événement qui
 porte tout leur contenu. Le vétérinaire voit ainsi, sur le même dossier, ce qu'ont noté les
 soigneurs et ses propres consultations. Les mesures et les alertes de l'animal restent dans la
-télémétrie et la surveillance, et ce sont les futurs tableaux de bord qui les rassembleront avec
-le dossier. Si l'ajout au dossier échoue, l'observation reste côté soins seulement.
+télémétrie et la surveillance, et c'est le front qui les rassemble avec le dossier sur la fiche
+de l'animal. Si l'ajout au dossier échoue, l'observation reste côté soins seulement.
 
 ### Registre (support)
 
@@ -409,12 +407,12 @@ flowchart LR
 
 | Ce qui compte | Pourquoi |
 |---|---|
-| tout de suite | les alertes de ses enclos, une eau trop chaude ou trop froide, une valeur que le capteur ne sait pas mesurer. Une porte restée ouverte trop longtemps est à venir |
-| à regarder dans la journée | les dernières mesures de ses enclos, ses animaux à observer |
+| tout de suite | les alertes de ses enclos, une eau trop chaude ou trop froide, une porte restée ouverte trop longtemps, une valeur que le capteur ne sait pas mesurer |
+| à regarder dans la journée | les dernières mesures de ses enclos, eau, air et porte, ses animaux à observer |
 | pas pour lui | les tendances sur plusieurs mois, les enclos des autres |
 
 Ce qu'on lui garantit : une porte qui s'ouvre ou se ferme n'est jamais oubliée par le système.
-Une température d'enclos peut manquer une fois, la suivante arrive cinq minutes après.
+Une température de l'air peut manquer une fois, la suivante arrive une minute après.
 
 ### Le vétérinaire
 
@@ -438,15 +436,14 @@ flowchart LR
 
 | Ce qui compte | Pourquoi |
 |---|---|
-| tout de suite | les alertes sur la santé d'un animal, poids, température corporelle. Aujourd'hui, seule la plage normale du poids existe |
+| tout de suite | les alertes sur la santé d'un animal, poids et température corporelle |
 | essentiel | l'historique complet d'un animal, mesures, observations et consultations ensemble. Les observations que les soigneurs lui signalent arrivent dans le dossier médical |
 | secondaire | le confort des enclos, sauf s'il explique un problème de santé |
 
 Ce qu'on lui garantit : une pesée ou une température corporelle n'est jamais perdue. Si un
 capteur se tait, une alerte le signale, donc un trou dans une courbe ne passe pas inaperçu.
-Aujourd'hui, le dossier médical (consultations, traitements, observations signalées) et les
-séries de mesures existent chacun de leur côté. La fiche qui les montre côte à côte reste à
-construire avec les tableaux de bord.
+La fiche de l'animal montre côte à côte ses alertes, sa courbe de poids, sa température sur 24
+heures, les observations signalées et son journal.
 
 ### La direction
 
@@ -470,14 +467,14 @@ flowchart LR
 | Ce qui compte | Pourquoi |
 |---|---|
 | chaque semaine | les incidents, l'occupation, les capteurs muets |
+| quand ça arrive | un animal qui n'est plus capté dans son enclos, avec sa dernière position GPS |
 | quand ça arrive | une arrivée d'animal, un nouveau membre de l'équipe |
 | pas pour elle | chaque mesure prise une par une |
 
 Ce qu'on lui garantit : les chiffres viennent de mesures enregistrées, et une mesure acceptée
 par le système n'est jamais perdue en route. Quelques relevés de confort manquants ne changent
-pas une moyenne sur un mois. Les indicateurs sont à venir. Les alertes de capteur muet existent, mais
-c'est le futur tableau de bord qui les regroupera. L'enregistrement d'une arrivée d'animal est
-déjà possible dans le Registre.
+pas une moyenne sur un mois. Sa vue montre déjà les enclos, les alertes, l'équipe, où sont les
+animaux et l'état de chaque capteur. Les indicateurs sur plusieurs mois ne sont pas développés.
 
 ### Le développeur
 

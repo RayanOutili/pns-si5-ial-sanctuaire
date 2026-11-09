@@ -36,11 +36,11 @@ pas de linter.
 
 ## Façon de travailler
 
-- Une branche par fonctionnalité, partie de `main`, par exemple `feat/ms-telemetrie`.
+- Une branche par fonctionnalité, partie de `main`, par exemple `feat/ms-telemetrie`, fusionnée
+  par une pull request, puis des commits directs sur `main` pour la fin du projet.
 - Des commits courts, un par étape, avec un préfixe conventionnel (`feat:`, `fix:`, `docs:`,
   `ci:`, `chore:`, `test:`).
-- Une pull request vers `main` pour chaque branche, relue par un autre membre du groupe.
-- On ne fusionne que si la CI est verte.
+- On ne pousse que si les tests, le build et la validation des contrats passent, comme dans la CI.
 
 ## Ce qui va s'ajouter
 
