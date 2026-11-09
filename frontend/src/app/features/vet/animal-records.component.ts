@@ -17,46 +17,8 @@ import { StatusBadgeComponent } from '../../shared/status-badge.component';
   standalone: true,
   imports: [RouterLink, AvatarComponent, HeaderBandComponent, IconComponent, OwlComponent, StatusBadgeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <app-header-band spaceId="veterinaire" [owl]="owl()">
-      <div class="heros">
-        <div class="texte">
-          <div class="surtitre">{{ today }}</div>
-          <h1 class="display">Bonjour {{ user.name }} !</h1>
-          <p>{{ summary() }}</p>
-        </div>
-        <div class="tuile-nuit"><div class="n">{{ animals().length }}</div><div class="l">animaux suivis</div></div>
-        <div class="hulotte"><app-owl [state]="owl()" [size]="52" /><div><b>{{ owlText().title }}</b><span>{{ owlText().text }}</span></div></div>
-      </div>
-    </app-header-band>
-    <div class="page">
-      <div class="colonne">
-        <div class="entete"><h2 class="titre-page">Les dossiers</h2></div>
-        @if (unreachable()) {
-          <p class="message message-erreur">Le serveur ne répond pas. Vérifie que le backend tourne, puis recharge la page.</p>
-        }
-        <div class="grille">
-          @for (row of rows(); track row.animal.id) {
-            <a class="carte dossier" [routerLink]="['/veterinaire/animaux', row.animal.id]">
-              <app-avatar [name]="row.animal.name" [size]="56" />
-              <div class="corps">
-                <div class="ligne"><b class="titre-carte">{{ row.animal.name }}</b><span class="espace"></span><app-status-badge [tone]="row.tone" /></div>
-                <span class="petit discret">{{ row.animal.species }}, {{ row.where }}</span>
-              </div>
-              <app-icon name="chevron" class="fleche" />
-            </a>
-          }
-        </div>
-      </div>
-    </div>
-  `,
-  styles: `
-    .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
-    .dossier { flex-direction: row; align-items: center; gap: 16px; padding: 20px; }
-    .dossier:hover { box-shadow: 0 0 0 2px var(--action-violet), var(--ombre-carte); }
-    .corps { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-    .fleche { color: var(--action-violet); }
-  `,
+  templateUrl: './animal-records.component.html',
+  styleUrls: ['./animal-records.component.css'],
 })
 export class AnimalRecordsComponent {
   private readonly api = inject(SanctuaryApi);
