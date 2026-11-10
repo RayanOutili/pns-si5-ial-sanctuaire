@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { forkJoin, of, timer } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { SanctuaryApi } from '../../core/api/sanctuary-api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { Watch } from '../../core/watch.service';
@@ -102,5 +103,14 @@ export class AnimalRecordsComponent {
       },
       error: () => this.unreachable.set(true),
     });
+
+    // Rafraîchissement automatique des alertes toutes les 5 secondes
+    timer(5000, 5000)
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => {
+        if (!this.unreachable()) {
+          this.api.activeAlerts().pipe(catchError(() => of([]))).subscribe((alerts) => this.alerts.set(alerts));
+        }
+      });
   }
 }

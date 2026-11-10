@@ -30,7 +30,6 @@ monitoring:
     sensor-factor: 3
     # pause entre deux vérifications
     check-delay-ms: 15000
-
 # Santé exposée sur /api/sante, comme le ms télémétrie expose /sante
 management:
   endpoints:

@@ -41,6 +41,11 @@
   font-weight: 800;
 }
 
+.mot .heure-releve {
+  font-weight: 600;
+  color: var(--encre-principale);
+}
+
 .groupe {
   display: flex;
   flex-direction: column;

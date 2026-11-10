@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
-import { forkJoin, interval, merge, of } from 'rxjs';
+import { forkJoin, interval, merge, of, timer } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import { SanctuaryApi } from '../../core/api/sanctuary-api.service';
 import { AuthService } from '../../core/auth/auth.service';
@@ -9,7 +9,7 @@ import { Watch } from '../../core/watch.service';
 import type { Alert, Animal, Eaten, Enclosure, LatestMeasurement, MonitoringProfile, Sensor } from '../../core/api/models';
 import { SPACES } from '../../core/spaces';
 import {
-  Names, alertTone, clock, enclosureType, longDate, owlMessage, owlState, plural, quantityIcon, quantityLabel, quantityUnit, worstTone,
+  Names, alertTone, clock, enclosureType, formatMeasurementTime, longDate, owlMessage, owlState, plural, quantityIcon, quantityLabel, quantityUnit, worstTone,
   type IconName, type Tone,
 } from '../../core/wording';
 import { AlertCardComponent } from '../../shared/alert-card.component';
@@ -30,6 +30,7 @@ type Reading = {
   max: number | null;
   // une porte s'affiche en mots plutôt que sur une jauge
   word: string | null;
+  recordedAt: string | null;
 };
 
 type Entry = { at: string; title: string; text: string };
@@ -52,6 +53,7 @@ export class KeeperDayComponent {
   private readonly watch = inject(Watch);
   // readonly user = SPACES.soigneur.user;
   readonly today = longDate();
+  readonly formatMeasurementTime = formatMeasurementTime;
 
   private readonly enclosures = signal<Enclosure[]>([]);
   private readonly animals = signal<Animal[]>([]);
@@ -122,6 +124,22 @@ export class KeeperDayComponent {
     // une alerte qui change ailleurs ou les mesures qui avancent mettent l'écran à jour sans recharger
     merge(this.watch.alertChanges$, interval(30_000)).pipe(takeUntilDestroyed()).subscribe(() => this.load());
     this.load();
+
+    // Rafraîchissement automatique des dernières mesures et des alertes toutes les 5 secondes
+    timer(5000, 5000)
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => {
+        if (!this.unreachable() && this.loaded()) {
+          this.api.activeAlerts().pipe(catchError(() => of([]))).subscribe((alerts) => this.alerts.set(alerts));
+          const subjects = [
+            ...this.mine().map((e) => ['enclosure', e.id]),
+            ...this.myAnimals().map((a) => ['animal', a.id]),
+          ];
+          for (const [type, id] of subjects) {
+            this.api.latest(type, id).pipe(catchError(() => of([]))).subscribe((l) => this.latest.update((all) => ({ ...all, [`${type}:${id}`]: l })));
+          }
+        }
+      });
   }
 
   load(): void {
@@ -203,6 +221,7 @@ export class KeeperDayComponent {
       min: range?.min ?? null,
       max: range?.max ?? null,
       word,
+      recordedAt: last?.date ?? (alert?.kind === 'OUT_OF_NORMAL_RANGE' ? alert.raisedAt : null),
     };
   }
 

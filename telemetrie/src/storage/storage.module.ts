@@ -9,6 +9,7 @@ import { OutboxMessage } from './outbox-message.entity';
 import { OutboxStore } from './outbox-store.service';
 import { RejectedMessages1791576000000 } from './migrations/1791576000000-RejectedMessages';
 import { OutOfSensorRange1791578400000 } from './migrations/1791578400000-OutOfSensorRange';
+import { DemoMeasurements1791580000000 } from './migrations/1791580000000-DemoMeasurements';
 import { MeasurementAggregates1791580800000 } from './migrations/1791580800000-MeasurementAggregates';
 import { RejectedMessage } from './rejected-message.entity';
 import { RejectedMessageStore } from './rejected-message-store.service';
@@ -33,6 +34,7 @@ import { SeriesStore } from './series-store.service';
           Outbox1791574200000,
           RejectedMessages1791576000000,
           OutOfSensorRange1791578400000,
+          DemoMeasurements1791580000000,
           MeasurementAggregates1791580800000,
         ],
         migrationsRun: true,

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { forkJoin, of } from 'rxjs';
+import { forkJoin, of, timer } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { SanctuaryApi } from '../../core/api/sanctuary-api.service';
 import { AuthService } from '../../core/auth/auth.service';
@@ -53,6 +53,8 @@ export class MedicalRecordComponent {
   readonly record = signal<MedicalRecord | null | undefined>(undefined);
   readonly weights = signal<SeriesPoint[] | null | undefined>(undefined);
   readonly temperatures = signal<SeriesPoint[] | null | undefined>(undefined);
+  readonly days = signal<number>(30);
+  readonly viewMode = signal<'chart' | 'table'>('chart');
   readonly notFound = signal(false);
   readonly form = signal<Form>(null);
   readonly message = signal<{ ok: boolean; text: string } | null>(null);
@@ -99,10 +101,21 @@ export class MedicalRecordComponent {
   constructor() {
     // une alerte qui change ailleurs met l'écran à jour sans recharger
     this.watch.alertChanges$.pipe(takeUntilDestroyed()).subscribe(() => this.api.activeAlerts().subscribe((alerts) => this.alerts.set(alerts)));
-    inject(ActivatedRoute).paramMap.subscribe((params) => {
+    inject(ActivatedRoute).paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       this.animalId.set(params.get('animalId') ?? '');
       this.load();
     });
+
+    // Rafraîchissement automatique des mesures et des alertes toutes les 5 secondes
+    timer(5000, 5000)
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => {
+        const id = this.animalId();
+        if (id && !this.notFound()) {
+          this.loadSeries(this.days());
+          this.api.activeAlerts().pipe(catchError(() => of([]))).subscribe((alerts) => this.alerts.set(alerts));
+        }
+      });
   }
 
   load(): void {
@@ -125,8 +138,15 @@ export class MedicalRecordComponent {
     });
     this.api.profile('animal', id).pipe(catchError(() => of(null))).subscribe((p) => this.profile.set(p));
     this.api.medicalRecord(id).pipe(catchError(() => of(null))).subscribe((r) => this.record.set(r));
-    this.api.series('animal', id, 'weight', 30).pipe(catchError(() => of(null))).subscribe((w) => this.weights.set(w));
+    this.loadSeries(this.days());
     this.api.series('animal', id, 'body_temperature', 1, 'heure').pipe(catchError(() => of(null))).subscribe((t) => this.temperatures.set(t));
+  }
+
+  loadSeries(days: number): void {
+    this.days.set(days);
+    const id = this.animalId();
+    if (!id) return;
+    this.api.series('animal', id, 'weight', days).pipe(catchError(() => of(null))).subscribe((w) => this.weights.set(w));
   }
 
   clock(iso: string): string {

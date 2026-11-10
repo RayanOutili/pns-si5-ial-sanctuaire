@@ -46,12 +46,17 @@
                     <div class="mot" [style.color]="r.tone === 'normal' ? null : 'var(--statut-' + r.tone + ')'">
                       <div class="ligne petit fort"><app-icon [name]="r.icon" [size]="18" /><span class="discret">{{ r.label }}</span></div>
                       <div class="valeur">{{ r.word }}</div>
+                      @if (r.recordedAt; as at) {
+                        <span class="petit discret heure-releve">relevé {{ formatMeasurementTime(at) }}</span>
+                      }
                     </div>
                   } @else {
-                    <app-range-gauge [label]="r.label" [icon]="r.icon" [value]="r.value" [unit]="r.unit" [min]="r.min" [max]="r.max" [tone]="r.tone" />
+                    <app-range-gauge [label]="r.label" [icon]="r.icon" [value]="r.value" [unit]="r.unit" [min]="r.min" [max]="r.max" [tone]="r.tone" [recordedAt]="r.recordedAt" />
                   }
                 }
               </div>
+            } @else {
+              <p class="vide">Aucun capteur rattaché à cet enclos.</p>
             }
             @for (row of card.animals; track row.animal.id) {
               <div class="ligne">
