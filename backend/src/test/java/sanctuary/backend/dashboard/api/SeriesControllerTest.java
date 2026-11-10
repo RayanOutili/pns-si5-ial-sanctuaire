@@ -61,4 +61,25 @@ class SeriesControllerTest {
                 .andExpect(jsonPath("$[0].valeur").value(9.5))
                 .andExpect(jsonPath("$[0].capteur").value("b12"));
     }
+
+    @Test
+    void returnsLatestMeasurementsForEnclosure() throws Exception {
+        List<LatestMeasurement> latest = List.of(
+                new LatestMeasurement("water_temperature", 20.4, "°C", "2026-10-14T12:00:00Z", "t7"),
+                new LatestMeasurement("door_state", 0.0, "état", "2026-10-14T12:05:00Z", "p3")
+        );
+
+        when(telemetryClient.fetchLatest("enclosure", "bassin-loutres"))
+                .thenReturn(latest);
+
+        api.perform(get("/api/series/derniere")
+                        .param("type", "enclosure")
+                        .param("id", "bassin-loutres"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].grandeur").value("water_temperature"))
+                .andExpect(jsonPath("$[0].valeur").value(20.4))
+                .andExpect(jsonPath("$[1].grandeur").value("door_state"))
+                .andExpect(jsonPath("$[1].valeur").value(0.0));
+    }
 }

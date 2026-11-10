@@ -7,7 +7,7 @@ import { SanctuaryApi } from '../../core/api/sanctuary-api.service';
 import type { Alert, Animal, Eaten, Enclosure, LatestMeasurement, MonitoringProfile, Sensor } from '../../core/api/models';
 import { SPACES } from '../../core/spaces';
 import {
-  Names, alertTone, clock, enclosureType, longDate, owlMessage, owlState, plural, quantityIcon, quantityLabel, quantityUnit, worstTone,
+  Names, alertTone, clock, enclosureType, formatMeasurementTime, longDate, owlMessage, owlState, plural, quantityIcon, quantityLabel, quantityUnit, worstTone,
   type IconName, type Tone,
 } from '../../core/wording';
 import { AlertCardComponent } from '../../shared/alert-card.component';
@@ -28,6 +28,7 @@ type Reading = {
   max: number | null;
   // une porte s'affiche en mots plutôt que sur une jauge
   word: string | null;
+  recordedAt: string | null;
 };
 
 type Entry = { at: string; title: string; text: string };
@@ -48,6 +49,7 @@ export class KeeperDayComponent {
   private readonly destroyRef = inject(DestroyRef);
   readonly user = SPACES.soigneur.user;
   readonly today = longDate();
+  readonly formatMeasurementTime = formatMeasurementTime;
 
   private readonly enclosures = signal<Enclosure[]>([]);
   private readonly animals = signal<Animal[]>([]);
@@ -213,6 +215,7 @@ export class KeeperDayComponent {
       min: range?.min ?? null,
       max: range?.max ?? null,
       word,
+      recordedAt: last?.date ?? (alert?.kind === 'OUT_OF_NORMAL_RANGE' ? alert.raisedAt : null),
     };
   }
 

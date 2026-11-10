@@ -50,6 +50,21 @@ export function clock(iso: string): string {
   return new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 }
 
+export function formatMeasurementTime(iso: string): string {
+  const d = new Date(iso);
+  const now = new Date();
+  const isToday =
+    d.getFullYear() === now.getFullYear() &&
+    d.getMonth() === now.getMonth() &&
+    d.getDate() === now.getDate();
+  const time = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  if (isToday) {
+    return `à ${time}`;
+  }
+  const dateStr = d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  return `le ${dateStr} à ${time}`;
+}
+
 export function ago(iso: string, now = new Date()): string {
   const minutes = Math.max(0, Math.round((now.getTime() - new Date(iso).getTime()) / 60000));
   if (minutes < 1) return 'à l\'instant';
