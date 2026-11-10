@@ -1,5 +1,6 @@
 package sanctuary.backend.care.api;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -11,59 +12,64 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import sanctuary.backend.care.application.FlagObservation;
 import sanctuary.backend.care.application.ListObservations;
 import sanctuary.backend.care.application.RecordObservation;
 import sanctuary.backend.care.domain.Observation;
-import sanctuary.backend.care.domain.ObservationType;
 
 /**
- * API REST pour la saisie et la consultation des observations des animaux.
- * Route : /api/soins/observations
+ * les observations des soigneurs de la plus récente à la plus ancienne
+ * pas d'authentification pour l'instant on l'ajoutera avec le module dédié
  */
 @RestController
 @RequestMapping("/api/soins/observations")
-public class ObservationController {
+class ObservationController {
 
     private final RecordObservation recordObservation;
+    private final FlagObservation flagObservation;
     private final ListObservations listObservations;
 
-    public ObservationController(RecordObservation recordObservation, ListObservations listObservations) {
+    ObservationController(RecordObservation recordObservation, FlagObservation flagObservation,
+                          ListObservations listObservations) {
         this.recordObservation = recordObservation;
+        this.flagObservation = flagObservation;
         this.listObservations = listObservations;
+    }
+
+    // un animal ou un enclos et une période facultative du et au inclus
+    @GetMapping
+    List<ObservationView> list(@RequestParam(name = "animal", required = false) String animalId,
+                               @RequestParam(name = "enclos", required = false) String enclosureId,
+                               @RequestParam(name = "du", required = false) Instant from,
+                               @RequestParam(name = "au", required = false) Instant to) {
+        return listObservations.list(animalId, enclosureId, from, to).stream().map(ObservationView::of).toList();
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ObservationView record(@RequestBody NewObservation request) {
-        String keeperId = request.author() != null && !request.author().isBlank()
-                ? request.author().trim()
-                : (request.keeperId() != null && !request.keeperId().isBlank() ? request.keeperId().trim() : "camille");
-
-        String content = request.text() != null && !request.text().isBlank()
-                ? request.text().trim()
-                : request.content();
-
-        ObservationType type = ObservationType.fromString(request.type());
-        Observation saved = recordObservation.handle(
-                request.animalId(),
-                keeperId,
-                type,
-                content,
-                request.flagged()
-        );
-        return ObservationView.of(saved);
+    ObservationView write(@RequestBody NewObservation request) {
+        return ObservationView.of(recordObservation.handle(request.animalId(), request.author(), request.text(),
+                request.observedAt(), request.flagged()));
     }
 
-    @GetMapping
-    public List<ObservationView> list(@RequestParam(name = "enclos", required = false) String enclosureId,
-                                      @RequestParam(name = "animalId", required = false) String animalId) {
-        return listObservations.list(enclosureId, animalId).stream()
-                .map(ObservationView::of)
-                .toList();
+    @PostMapping("/{observationId}/signalement")
+    ObservationView flag(@PathVariable UUID observationId, @RequestBody Someone request) {
+        return ObservationView.of(flagObservation.handle(observationId, request.by()));
     }
 
-    @GetMapping("/{id}")
-    public ObservationView get(@PathVariable UUID id) {
-        return ObservationView.of(listObservations.get(id));
+    record NewObservation(String animalId, String author, String text, Instant observedAt, boolean flagged) {
+    }
+
+    record Someone(String by) {
+    }
+
+    record ObservationView(UUID id, String animalId, String author, String text, Instant observedAt,
+                           boolean flagged, String flaggedBy, Instant flaggedAt) {
+
+        static ObservationView of(Observation observation) {
+            return new ObservationView(observation.id(), observation.animalId(), observation.author(),
+                    observation.text(), observation.observedAt(), observation.isFlagged(),
+                    observation.flaggedBy(), observation.flaggedAt());
+        }
     }
 }

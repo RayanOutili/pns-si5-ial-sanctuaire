@@ -4,36 +4,33 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 import sanctuary.backend.medical.domain.Treatment;
 
+/** la forme d'un traitement en base que le domaine ne voit jamais */
 @Entity
 @Table(schema = "medical", name = "treatment")
-public class TreatmentEntity {
+class TreatmentEntity {
 
     @Id
     private UUID id;
 
-    @Column(name = "animal_id", nullable = false)
+    @Column(name = "animal_id")
     private String animalId;
-
-    @Column(name = "prescribed_by")
-    private String prescribedBy;
-
-    @Column(nullable = false)
-    private String name;
-
-    @Column
-    private String dosage;
-
-    @Column(columnDefinition = "TEXT")
-    private String description;
 
     @Column(name = "consultation_id")
     private UUID consultationId;
 
-    @Column(name = "start_date", nullable = false)
+    @Column(name = "prescribed_by")
+    private String prescribedBy;
+
+    private String name;
+
+    private String dosage;
+
+    @Column(name = "start_date")
     private LocalDate startDate;
 
     @Column(name = "planned_end_date")
@@ -42,101 +39,34 @@ public class TreatmentEntity {
     @Column(name = "end_date")
     private LocalDate endDate;
 
-    @Column(name = "is_ongoing", nullable = false)
-    private boolean isOngoing;
+    @Column(name = "closed_by")
+    private String closedBy;
+
+    @Column(name = "closed_at")
+    private Instant closedAt;
 
     protected TreatmentEntity() {
+
     }
 
-    public TreatmentEntity(UUID id, String animalId, String prescribedBy, String name, String dosage,
-                           String description, UUID consultationId, LocalDate startDate,
-                           LocalDate plannedEndDate, LocalDate endDate, boolean isOngoing) {
-        this.id = id;
-        this.animalId = animalId;
-        this.prescribedBy = prescribedBy;
-        this.name = name;
-        this.dosage = dosage;
-        this.description = description;
-        this.consultationId = consultationId;
-        this.startDate = startDate;
-        this.plannedEndDate = plannedEndDate;
-        this.endDate = endDate;
-        this.isOngoing = isOngoing;
+    static TreatmentEntity from(String animalId, Treatment treatment) {
+        TreatmentEntity entity = new TreatmentEntity();
+        entity.id = treatment.id();
+        entity.animalId = animalId;
+        entity.consultationId = treatment.consultationId();
+        entity.prescribedBy = treatment.prescribedBy();
+        entity.name = treatment.name();
+        entity.dosage = treatment.dosage();
+        entity.startDate = treatment.startDate();
+        entity.plannedEndDate = treatment.plannedEndDate();
+        entity.endDate = treatment.endDate();
+        entity.closedBy = treatment.closedBy();
+        entity.closedAt = treatment.closedAt();
+        return entity;
     }
 
-    public static TreatmentEntity from(Treatment treatment) {
-        return new TreatmentEntity(
-                treatment.getId(),
-                treatment.getAnimalId(),
-                treatment.getPrescribedBy(),
-                treatment.getName(),
-                treatment.getDosage(),
-                treatment.getDescription(),
-                treatment.getConsultationId(),
-                treatment.getStartDate(),
-                treatment.getPlannedEndDate(),
-                treatment.getEndDate(),
-                treatment.isOngoing()
-        );
-    }
-
-    public Treatment toDomain() {
-        return new Treatment(
-                id,
-                animalId,
-                prescribedBy,
-                name,
-                dosage,
-                description,
-                consultationId,
-                startDate,
-                plannedEndDate,
-                endDate,
-                isOngoing
-        );
-    }
-
-    public UUID getId() {
-        return id;
-    }
-
-    public String getAnimalId() {
-        return animalId;
-    }
-
-    public String getPrescribedBy() {
-        return prescribedBy;
-    }
-
-    public String getName() {
-        return name;
-    }
-
-    public String getDosage() {
-        return dosage;
-    }
-
-    public String getDescription() {
-        return description;
-    }
-
-    public UUID getConsultationId() {
-        return consultationId;
-    }
-
-    public LocalDate getStartDate() {
-        return startDate;
-    }
-
-    public LocalDate getPlannedEndDate() {
-        return plannedEndDate;
-    }
-
-    public LocalDate getEndDate() {
-        return endDate;
-    }
-
-    public boolean isOngoing() {
-        return isOngoing;
+    Treatment toDomain() {
+        return new Treatment(id, prescribedBy, name, dosage, consultationId, startDate, plannedEndDate, endDate,
+                closedBy, closedAt);
     }
 }

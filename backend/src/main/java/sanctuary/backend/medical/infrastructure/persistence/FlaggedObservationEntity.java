@@ -8,73 +8,48 @@ import java.time.Instant;
 import java.util.UUID;
 import sanctuary.backend.medical.domain.FlaggedObservation;
 
+/** la forme d'une observation signalée en base que le domaine ne voit jamais */
 @Entity
 @Table(schema = "medical", name = "flagged_observation")
-public class FlaggedObservationEntity {
+class FlaggedObservationEntity {
 
     @Id
-    private UUID id;
-
-    @Column(name = "observation_id", nullable = false)
+    @Column(name = "observation_id")
     private UUID observationId;
 
-    @Column(nullable = false)
+    @Column(name = "animal_id")
+    private String animalId;
+
     private String author;
 
-    @Column(nullable = false, columnDefinition = "TEXT")
-    private String text;
+    private String content;
 
-    @Column(name = "observed_at", nullable = false)
+    @Column(name = "observed_at")
     private Instant observedAt;
 
+    @Column(name = "flagged_by")
+    private String flaggedBy;
+
+    @Column(name = "flagged_at")
+    private Instant flaggedAt;
+
     protected FlaggedObservationEntity() {
+
     }
 
-    public FlaggedObservationEntity(UUID id, UUID observationId, String author, String text, Instant observedAt) {
-        this.id = id;
-        this.observationId = observationId;
-        this.author = author;
-        this.text = text;
-        this.observedAt = observedAt;
+    static FlaggedObservationEntity from(String animalId, FlaggedObservation observation) {
+        FlaggedObservationEntity entity = new FlaggedObservationEntity();
+        entity.observationId = observation.observationId();
+        entity.animalId = animalId;
+        entity.author = observation.author();
+        entity.content = observation.text();
+        entity.observedAt = observation.observedAt();
+        entity.flaggedBy = observation.flaggedBy();
+        entity.flaggedAt = observation.flaggedAt();
+        return entity;
     }
 
-    public static FlaggedObservationEntity from(FlaggedObservation o) {
-        return new FlaggedObservationEntity(
-                o.getId(),
-                o.getObservationId(),
-                o.getAuthor(),
-                o.getText(),
-                o.getObservedAt()
-        );
-    }
-
-    public FlaggedObservation toDomain() {
-        return new FlaggedObservation(
-                id,
-                observationId,
-                author,
-                text,
-                observedAt
-        );
-    }
-
-    public UUID getId() {
-        return id;
-    }
-
-    public UUID getObservationId() {
-        return observationId;
-    }
-
-    public String getAuthor() {
-        return author;
-    }
-
-    public String getText() {
-        return text;
-    }
-
-    public Instant getObservedAt() {
-        return observedAt;
+    FlaggedObservation toDomain() {
+        return new FlaggedObservation(observationId, author, content, observedAt, flaggedBy, flaggedAt);
     }
 }

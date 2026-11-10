@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
-import { forkJoin, of, timer } from 'rxjs';
+import { forkJoin, interval, merge, of, timer } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import { SanctuaryApi } from '../../core/api/sanctuary-api.service';
+import { Watch } from '../../core/watch.service';
 import type { Alert, Animal, Eaten, Enclosure, LatestMeasurement, MonitoringProfile, Sensor } from '../../core/api/models';
 import { SPACES } from '../../core/spaces';
 import {
@@ -46,7 +47,7 @@ const SEVERITY: Tone[] = ['critique', 'muet', 'attention', 'en-cours', 'normal']
 })
 export class KeeperDayComponent {
   private readonly api = inject(SanctuaryApi);
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly watch = inject(Watch);
   readonly user = SPACES.soigneur.user;
   readonly today = longDate();
   readonly formatMeasurementTime = formatMeasurementTime;
@@ -72,8 +73,8 @@ export class KeeperDayComponent {
       .filter((a) => a.kind === 'TELEMETRY_SILENT' || this.mineIds().has(this.names().enclosureOf(a.subject.type, a.subject.id) ?? ''))
       .sort((a, b) => SEVERITY.indexOf(alertTone(a)) - SEVERITY.indexOf(alertTone(b)) || a.raisedAt.localeCompare(b.raisedAt)),
   );
-  readonly owl = computed(() => owlState(this.myAlerts()));
-  readonly owlText = computed(() => owlMessage(this.myAlerts()));
+  readonly owl = computed(() => owlState(this.myAlerts(), this.watch.telemetry()));
+  readonly owlText = computed(() => owlMessage(this.myAlerts(), this.watch.telemetry()));
   readonly summary = computed(() => {
     const alerts = this.myAlerts();
     if (!alerts.length) return 'Rien ne t\'attend dans tes enclos pour le moment. Bonne tournée !';
@@ -117,11 +118,13 @@ export class KeeperDayComponent {
   ];
 
   constructor() {
+    // une alerte qui change ailleurs ou les mesures qui avancent mettent l'écran à jour sans recharger
+    merge(this.watch.alertChanges$, interval(30_000)).pipe(takeUntilDestroyed()).subscribe(() => this.load());
     this.load();
 
     // Rafraîchissement automatique des dernières mesures et des alertes toutes les 5 secondes
     timer(5000, 5000)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntilDestroyed())
       .subscribe(() => {
         if (!this.unreachable() && this.loaded()) {
           this.api.activeAlerts().pipe(catchError(() => of([]))).subscribe((alerts) => this.alerts.set(alerts));

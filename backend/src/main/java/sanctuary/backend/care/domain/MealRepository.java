@@ -1,16 +1,13 @@
 package sanctuary.backend.care.domain;
 
 import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.Set;
 
+/** le domaine dit ce dont il a besoin et l'adaptateur JPA le fournit */
 public interface MealRepository {
 
-    Meal save(Meal meal);
+    // les repas de ces animaux sur la période du plus récent au plus ancien
+    List<Meal> findByAnimals(Set<String> animalIds, Period period);
 
-    Optional<Meal> findById(UUID id);
-
-    List<Meal> findByAnimalId(String animalId);
-
-    List<Meal> findAll();
+    void save(Meal meal);
 }

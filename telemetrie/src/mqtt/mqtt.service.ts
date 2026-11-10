@@ -72,6 +72,8 @@ export class MqttService implements OnModuleInit, OnModuleDestroy {
       ...mqttCredentials(this.config),
       protocolVersion: 5,
       reconnectPeriod: 2000,
+      // un battement de cœur envoyé hors connexion est jeté plutôt que rejoué en rafale à la reconnexion
+      queueQoSZero: false,
     });
     this.publisher.on('error', (err) => this.logger.warn(`Erreur MQTT : ${err.message}`));
   }

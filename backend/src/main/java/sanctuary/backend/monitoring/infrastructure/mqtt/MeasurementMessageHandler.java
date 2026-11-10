@@ -18,6 +18,7 @@ import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.stereotype.Component;
 import sanctuary.backend.monitoring.application.EvaluateMeasurement;
+import sanctuary.backend.monitoring.application.RecordSensorActivity;
 import sanctuary.backend.monitoring.application.ReportSuspectMeasurement;
 import sanctuary.backend.monitoring.domain.Measurement;
 import sanctuary.backend.monitoring.domain.Subject;
@@ -30,16 +31,19 @@ class MeasurementMessageHandler {
 
     private final EvaluateMeasurement evaluateMeasurement;
     private final ReportSuspectMeasurement reportSuspectMeasurement;
+    private final RecordSensorActivity recordSensorActivity;
     private final RejectedMessageRepository rejects;
     private final ObjectMapper json;
     private final JsonSchema contract;
     private final JsonSchema suspectContract;
 
     MeasurementMessageHandler(EvaluateMeasurement evaluateMeasurement,
-                              ReportSuspectMeasurement reportSuspectMeasurement, RejectedMessageRepository rejects,
+                              ReportSuspectMeasurement reportSuspectMeasurement,
+                              RecordSensorActivity recordSensorActivity, RejectedMessageRepository rejects,
                               ObjectMapper json) throws IOException {
         this.evaluateMeasurement = evaluateMeasurement;
         this.reportSuspectMeasurement = reportSuspectMeasurement;
+        this.recordSensorActivity = recordSensorActivity;
         this.rejects = rejects;
         this.json = json;
         this.contract = loadContract("mesure.schema.json");
@@ -63,6 +67,8 @@ class MeasurementMessageHandler {
             return;
         }
 
+        // même une mesure suspecte prouve que le capteur parle encore
+        recordSensorActivity.handle(message.get("deviceId").asText());
         if (suspect) {
             reportSuspectMeasurement.handle(toMeasurement(message), message.get("reason").asText());
         } else {

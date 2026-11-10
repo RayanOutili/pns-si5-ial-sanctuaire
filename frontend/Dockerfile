@@ -1,0 +1,11 @@
+# on construit le front avec Node puis nginx le sert seul derrière Traefik
+FROM node:22-alpine AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY . .
+RUN npm run build
+
+FROM nginx:1.27-alpine
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/dist/zoon-frontend/browser /usr/share/nginx/html

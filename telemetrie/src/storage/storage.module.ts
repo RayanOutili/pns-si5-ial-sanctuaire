@@ -10,9 +10,10 @@ import { OutboxStore } from './outbox-store.service';
 import { RejectedMessages1791576000000 } from './migrations/1791576000000-RejectedMessages';
 import { OutOfSensorRange1791578400000 } from './migrations/1791578400000-OutOfSensorRange';
 import { DemoMeasurements1791580000000 } from './migrations/1791580000000-DemoMeasurements';
+import { MeasurementAggregates1791580800000 } from './migrations/1791580800000-MeasurementAggregates';
 import { RejectedMessage } from './rejected-message.entity';
 import { RejectedMessageStore } from './rejected-message-store.service';
-import { SeriesController } from './series.controller';
+import { SeriesStore } from './series-store.service';
 
 @Module({
   imports: [
@@ -34,14 +35,14 @@ import { SeriesController } from './series.controller';
           RejectedMessages1791576000000,
           OutOfSensorRange1791578400000,
           DemoMeasurements1791580000000,
+          MeasurementAggregates1791580800000,
         ],
         migrationsRun: true,
       }),
     }),
     TypeOrmModule.forFeature([MeasurementRecord, OutboxMessage, RejectedMessage]),
   ],
-  controllers: [SeriesController],
-  providers: [MeasurementStore, OutboxStore, RejectedMessageStore],
-  exports: [MeasurementStore, OutboxStore, RejectedMessageStore],
+  providers: [MeasurementStore, OutboxStore, RejectedMessageStore, SeriesStore],
+  exports: [MeasurementStore, OutboxStore, RejectedMessageStore, SeriesStore],
 })
 export class StorageModule {}

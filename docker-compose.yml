@@ -144,6 +144,40 @@ services:
       - traefik.http.services.backend.loadbalancer.server.port=8080
     restart: unless-stopped
 
+  # front Angular servi par nginx et Traefik lui envoie tout ce qui n'est pas /api
+  front:
+    build:
+      context: frontend
+    container_name: sanctuaire-front
+    depends_on:
+      - backend
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.front.rule=PathPrefix(`/`)
+      - traefik.http.routers.front.priority=1
+      - traefik.http.services.front.loadbalancer.server.port=80
+    restart: unless-stopped
+
+  # capteurs simulés du bassin des loutres pour essayer le projet avec docker seul
+  # un simulateur à la main avec docker compose run --rm simulateurs node sonde-bassin.js --pic
+  simulateurs:
+    build:
+      context: simulateurs
+    container_name: sanctuaire-simulateurs
+    environment:
+      MQTT_URL: mqtt://emqx:1883
+      BACKEND_URL: http://backend:8080/api
+      # capteurs que le scénario laisse aux simulateurs lancés à la main
+      SCENARIO_SANS: ${SCENARIO_SANS:-}
+    depends_on:
+      emqx:
+        condition: service_healthy
+      telemetry:
+        condition: service_healthy
+      backend:
+        condition: service_started
+    restart: unless-stopped
+
 volumes:
   emqx-data:
   measurements-data:

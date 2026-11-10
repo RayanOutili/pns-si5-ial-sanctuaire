@@ -1,68 +1,43 @@
 package sanctuary.backend.medical.domain;
 
 import java.time.Instant;
-import java.util.Objects;
 import java.util.UUID;
 
-/** Entité du domaine représentant une consultation vétérinaire */
+/** l'examen d'un animal par un vétérinaire avec son diagnostic */
 public class Consultation {
 
     private final UUID id;
-    private final String animalId;
     private final String veterinarian;
     private final String diagnosis;
+    // facultatif
     private final String notes;
     private final Instant consultedAt;
 
-    public Consultation(UUID id, String animalId, String veterinarian, String diagnosis, String notes, Instant consultedAt) {
-        this.id = id != null ? id : UUID.randomUUID();
-        this.animalId = Objects.requireNonNull(animalId, "l'identifiant de l'animal est requis");
-        this.veterinarian = veterinarian != null && !veterinarian.isBlank() ? veterinarian.trim() : "lea";
-        this.diagnosis = Objects.requireNonNull(diagnosis, "le diagnostic de la consultation est requis");
-        this.notes = notes != null ? notes : "";
-        this.consultedAt = consultedAt != null ? consultedAt : Instant.now();
+    public Consultation(UUID id, String veterinarian, String diagnosis, String notes, Instant consultedAt) {
+        this.id = Checks.present(id, "l'identifiant de la consultation est obligatoire");
+        this.veterinarian = Checks.text(veterinarian, "une consultation a un vétérinaire");
+        this.diagnosis = Checks.text(diagnosis, "une consultation a un diagnostic");
+        this.notes = notes == null || notes.isBlank() ? null : notes.strip();
+        this.consultedAt = Checks.present(consultedAt, "la date de la consultation est obligatoire");
     }
 
-    public Consultation(String animalId, String description) {
-        this(UUID.randomUUID(), animalId, "lea", description, "", Instant.now());
-    }
-
-    public Consultation(String animalId, String veterinarian, String diagnosis) {
-        this(UUID.randomUUID(), animalId, veterinarian, diagnosis, "", Instant.now());
-    }
-
-    public Consultation(String animalId, String veterinarian, String diagnosis, String notes) {
-        this(UUID.randomUUID(), animalId, veterinarian, diagnosis, notes, Instant.now());
-    }
-
-    public UUID getId() {
+    public UUID id() {
         return id;
     }
 
-    public String getAnimalId() {
-        return animalId;
-    }
-
-    public String getVeterinarian() {
+    public String veterinarian() {
         return veterinarian;
     }
 
-    public String getDiagnosis() {
+    public String diagnosis() {
         return diagnosis;
     }
 
-    public String getNotes() {
+    public String notes() {
         return notes;
     }
 
-    public String getDescription() {
-        if (notes == null || notes.isBlank()) {
-            return diagnosis;
-        }
-        return diagnosis + " - " + notes;
-    }
-
-    public Instant getConsultedAt() {
+    public Instant consultedAt() {
         return consultedAt;
     }
 }

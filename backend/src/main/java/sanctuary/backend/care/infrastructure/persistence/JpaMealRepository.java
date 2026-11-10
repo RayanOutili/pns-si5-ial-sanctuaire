@@ -1,12 +1,14 @@
 package sanctuary.backend.care.infrastructure.persistence;
 
 import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.Set;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
 import sanctuary.backend.care.domain.Meal;
 import sanctuary.backend.care.domain.MealRepository;
+import sanctuary.backend.care.domain.Period;
 
+/** implémente avec JPA le port défini par le domaine */
 @Repository
 class JpaMealRepository implements MealRepository {
 
@@ -17,26 +19,16 @@ class JpaMealRepository implements MealRepository {
     }
 
     @Override
-    public Meal save(Meal meal) {
-        return jpa.save(MealEntity.from(meal)).toDomain();
+    public List<Meal> findByAnimals(Set<String> animalIds, Period period) {
+        if (animalIds.isEmpty()) {
+            return List.of();
+        }
+        return jpa.findAll(CareSpecifications.<MealEntity>forAnimals(animalIds, period, "mealAt"),
+                Sort.by(Sort.Direction.DESC, "mealAt")).stream().map(MealEntity::toDomain).toList();
     }
 
     @Override
-    public Optional<Meal> findById(UUID id) {
-        return jpa.findById(id).map(MealEntity::toDomain);
-    }
-
-    @Override
-    public List<Meal> findByAnimalId(String animalId) {
-        return jpa.findByAnimalIdOrderByMealAtDesc(animalId).stream()
-                .map(MealEntity::toDomain)
-                .toList();
-    }
-
-    @Override
-    public List<Meal> findAll() {
-        return jpa.findAllByOrderByMealAtDesc().stream()
-                .map(MealEntity::toDomain)
-                .toList();
+    public void save(Meal meal) {
+        jpa.save(MealEntity.from(meal));
     }
 }

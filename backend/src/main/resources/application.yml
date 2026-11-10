@@ -17,9 +17,19 @@ mqtt:
   username: ${MQTT_USERNAME:}
   password: ${MQTT_PASSWORD:}
 
+# la télémétrie qui garde l'historique des mesures
 telemetry:
   url: ${TELEMETRY_URL:http://localhost:3000}
 
+# détection des silences
+monitoring:
+  silence:
+    # délai sans battement de la télémétrie avant d'ouvrir une alerte
+    telemetry-delay-seconds: 90
+    # un capteur se tait quand il dépasse ce nombre de fois sa fréquence attendue
+    sensor-factor: 3
+    # pause entre deux vérifications
+    check-delay-ms: 15000
 # Santé exposée sur /api/sante, comme le ms télémétrie expose /sante
 management:
   endpoints:
