@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { SanctuaryApi } from '../../core/api/sanctuary-api.service';
 import type { Alert, Animal, Enclosure, Sensor } from '../../core/api/models';
@@ -16,7 +17,7 @@ import { StatusBadgeComponent } from '../../shared/status-badge.component';
 @Component({
   selector: 'app-sanctuary-overview',
   standalone: true,
-  imports: [AvatarComponent, HeaderBandComponent, IconComponent, OwlComponent, StatusBadgeComponent],
+  imports: [RouterLink, AvatarComponent, HeaderBandComponent, IconComponent, OwlComponent, StatusBadgeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './sanctuary-overview.component.html',
   styleUrl: './sanctuary-overview.component.css',
@@ -96,7 +97,12 @@ export class SanctuaryOverviewComponent {
   );
 
   constructor() {
-    forkJoin({ enclosures: this.api.enclosures(), animals: this.api.animals(), sensors: this.api.sensors(), alerts: this.api.activeAlerts() }).subscribe({
+    forkJoin({
+      enclosures: this.api.enclosures(),
+      animals: this.api.animals(),
+      sensors: this.api.sensors(),
+      alerts: this.api.activeAlerts(),
+    }).subscribe({
       next: (data) => {
         this.enclosures.set(data.enclosures);
         this.animals.set(data.animals);

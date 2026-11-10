@@ -27,6 +27,7 @@ import sanctuary.backend.auth.service.RefreshTokenService;
 import sanctuary.backend.registry.application.AssignKeeper;
 
 import java.time.LocalDate;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -140,14 +141,28 @@ class AuthController {
     @PatchMapping("/users/{username}/role")
     public ResponseEntity<String> changeRole(
             @PathVariable String username,
-            @RequestBody RoleRequest request) {
+            @RequestBody RoleRequest request,
+            Authentication authentication) {
+        if (authentication.getName().equals(username)) {
+            return ResponseEntity.badRequest().body("You cannot change your own role");
+        }
         User user = userRepository.findByUsername(username);
         if (user == null) {
             return ResponseEntity.notFound().build();
         }
         user.changeRole(request.role());
         userRepository.save(user);
+        if (request.role() == Role.SOIGNEUR) {
+            assignKeeper.assignToAll(user.getUsername(), LocalDate.now());
+        }
         return ResponseEntity.ok("Role updated");
+    }
+
+    @GetMapping("/users")
+    public ResponseEntity<List<UserView>> users() {
+        return ResponseEntity.ok(userRepository.findAll().stream()
+                .map(user -> new UserView(user.getUsername(), user.getRole()))
+                .toList());
     }
 
     private ResponseCookie accessCookie(String token) {
@@ -182,6 +197,9 @@ class AuthController {
     }
 
     record AuthenticatedUser(String username, Role role) {
+    }
+
+    record UserView(String username, Role role) {
     }
 
 }
