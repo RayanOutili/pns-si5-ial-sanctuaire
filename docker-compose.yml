@@ -62,7 +62,7 @@ services:
       POSTGRES_PASSWORD: ${BACKEND_DB_PASSWORD:-backend}
     ports:
       # joignable seulement depuis la machine pour le développement
-      - "127.0.0.1:15432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - backend-data:/var/lib/postgresql/data
     healthcheck:
