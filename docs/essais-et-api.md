@@ -1,7 +1,7 @@
 # Essais et API
 
-Tout ce qui sert à manipuler la pile lancée : réglages, capteurs de la démo, essais pas à pas et
-routes de l'API. Le [README](../README.md) donne l'essentiel.
+Tout ce qui sert à manipuler la pile lancée : réglages, capteurs de la démo, vérification des choix
+d'architecture, essais pas à pas et routes de l'API. Le lancement est dans le [README](../README.md).
 
 ## Les réglages
 
@@ -85,6 +85,47 @@ done
 `-b camille.txt` envoie ensuite la requête au nom de la soigneuse, `-b veto.txt` au nom du
 vétérinaire et `-b direction.txt` au nom de la direction. Le jeton dure 15 minutes, on relance la
 boucle quand les routes répondent 401.
+
+## Vérifier les choix d'architecture
+
+Chaque décision importante se voit sur la pile lancée. Les commandes `curl` vers `/api` renvoient le
+cookie du compte direction, créé plus haut.
+
+| Choix | Ce qu'on fait | Ce qu'on doit voir |
+|---|---|---|
+| La télémétrie traduit le format de chaque fabricant ([ADR 0001](adr/0001-telemetrie-en-service-a-part.md)) | `docker compose logs simulateurs`, puis `curl -b direction.txt "http://localhost/api/series/derniere?type=enclosure&id=bassin-loutres"` | sept formats différents en entrée, des mesures toutes au même format en sortie |
+| Un capteur qui mesure deux grandeurs donne deux canaux ([ADR 0013](adr/0013-capteurs-a-plusieurs-grandeurs.md)) | `curl -b direction.txt http://localhost/api/registre/capteurs` | `h5-t` et `h5-h` pour la station climat, `g8-lat` et `g8-lon` pour le collier |
+| Une mesure acceptée n'est pas perdue si le backend s'arrête ([ADR 0003](adr/0003-outbox-pour-publier-les-mesures.md)) | l'[essai de l'arrêt du backend](#essayer-un-arrêt-du-backend) | l'alerte s'ouvre au redémarrage, datée de la pesée |
+| Une valeur impossible n'est pas jetée ([ADR 0007](adr/0007-mesures-suspectes-plutot-que-rejetees.md)) | `docker compose run --rm simulateurs node sonde-bassin.js --absurde` | une alerte « à vérifier sur place », et rien dans les courbes |
+| Un point GPS douteux est rejeté avec sa raison | `docker compose run --rm simulateurs node collier-gps.js --sans-fix`, puis `curl "http://localhost:3000/rejets?limite=1"` | le message brut, avec « sans point fiable (2 satellites) » |
+| Le silence devient une alerte ([ADR 0008](adr/0008-battement-de-coeur-et-silence-par-capteur.md)) | `docker compose stop telemetry`, attendre deux minutes, puis `docker compose start telemetry` | l'alerte « télémétrie muette », et Hulotte endormie sur les trois écrans |
+| Un capteur ne publie que sous son identifiant ([ADR 0012](adr/0012-comptes-et-droits-sur-le-broker.md)) | `docker compose run --rm -e MQTT_USERNAME=t7 -e MQTT_PASSWORD=t7-demo simulateurs node balance.js --poids 7.4` | le broker ignore la pesée, aucune alerte |
+| Les alertes arrivent en direct ([ADR 0010](adr/0010-flux-sse-plutot-que-websocket.md)) | `curl -N -b direction.txt http://localhost/api/alertes/flux` dans un terminal, puis provoquer une alerte | un événement à chaque changement, et l'écran qui se met à jour sans recharger |
+| Les modules restent séparés ([ADR 0009](adr/0009-hexagonal-pour-le-coeur-couches-pour-le-support.md)) | `(cd backend && ./mvnw test -Dtest=ArchitectureTest)`, avec Java 21 | les règles ArchUnit au vert, elles tournent aussi dans la CI |
+| Chaque persona n'accède qu'à ce qui le concerne | `curl -b direction.txt -o /dev/null -w '%{http_code}\n' http://localhost/api/registre/capteurs`, puis la même commande sur `/api/dossier-medical/animaux/nayla` | 200 pour le registre, 401 pour le dossier médical, réservé au vétérinaire |
+| Le web n'a qu'une porte d'entrée | `curl http://localhost:8080/api/sante` | connexion refusée, le backend ne se joint que par Traefik |
+
+## Provoquer une alerte
+
+Le scénario de démonstration reste dans les plages normales. Pour voir une alerte, on lance un
+simulateur à la main dans l'image des simulateurs, sans rien installer :
+
+```bash
+docker compose run --rm simulateurs node sonde-bassin.js --pic
+```
+
+| Commande, après `docker compose run --rm simulateurs` | Ce qui se passe |
+|---|---|
+| `node sonde-bassin.js --pic` | l'eau passe à 24,8 °C et une alerte s'ouvre, puis se referme à la mesure normale suivante |
+| `node balance.js --poids 7.4` | alerte de poids pour Nayla |
+| `node sonde-bassin.js --absurde` | 150 °C, mesure suspecte et alerte « à vérifier sur place », à fermer à la main |
+| `node balise.js --absent` | Oscar n'est plus capté, l'alerte s'ouvre au bout de 10 minutes |
+| `node puce-thermique.js --temp 40.5` | fièvre de Nayla, l'alerte s'ouvre si elle dure 5 minutes |
+| `node porte.js --ouvrir` | la porte du bassin s'ouvre, l'alerte part au bout de 15 minutes |
+
+Comme le scénario continue d'envoyer des valeurs normales, une alerte qui doit durer demande de lui
+retirer le capteur, par exemple `SCENARIO_SANS=bl2 docker compose up -d simulateurs`. On remet le
+scénario complet avec `docker compose up -d simulateurs`.
 
 ## Les essais pas à pas
 

@@ -13,6 +13,15 @@ un pour les contrats.
 | Front (Angular) | Node 22, installation des dépendances, build de production, qui compile aussi les gabarits et casse sur un champ mal nommé |
 | Contrats (AsyncAPI) | Node 22, validation de `contrats/asyncapi.yaml` et des schémas qu'il référence, avec `@asyncapi/cli` en version 6.2.0 |
 
+Pour lancer la même chose en local, hors de Docker, il faut Node 22 et Java 21 :
+
+```bash
+(cd telemetrie && npm ci && npm test)
+(cd backend && ./mvnw test)
+(cd frontend && npm ci && npm run build)
+npx -y @asyncapi/cli@6.2.0 validate contrats/asyncapi.yaml --fail-severity=warn
+```
+
 Les tests de contrat des deux applications lisent les mêmes schémas du dossier `contrats`. Si
 l'un des deux côtés change le format d'un message sans mettre le schéma à jour, sa CI échoue
 avant la fusion.
