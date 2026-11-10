@@ -8,7 +8,7 @@
   "additionalProperties": false,
   "properties": {
     "deviceId": { "type": "string", "minLength": 1 },
-    "quantity": { "type": "string", "enum": ["water_temperature", "weight", "door_state"] },
+    "quantity": { "type": "string", "enum": ["water_temperature", "weight", "door_state", "air_temperature", "air_humidity", "body_temperature", "presence", "latitude", "longitude"] },
     "subject": {
       "type": "object",
       "required": ["type", "id"],

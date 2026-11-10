@@ -1,5 +1,6 @@
 package sanctuary.backend.monitoring.infrastructure.persistence;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -17,6 +18,11 @@ class BreachEntity {
 
     private Instant since;
 
+    @Column(name = "last_value")
+    private double value;
+
+    private String unit;
+
     protected BreachEntity() {
         // requis par JPA
     }
@@ -25,10 +31,12 @@ class BreachEntity {
         BreachEntity entity = new BreachEntity();
         entity.key = new NormalRangeEntity.Key(breach.subject().type(), breach.subject().id(), breach.quantity());
         entity.since = breach.since();
+        entity.value = breach.value();
+        entity.unit = breach.unit();
         return entity;
     }
 
     Breach toDomain() {
-        return new Breach(new Subject(key.subjectType(), key.subjectId()), key.quantity(), since);
+        return new Breach(new Subject(key.subjectType(), key.subjectId()), key.quantity(), since, value, unit);
     }
 }

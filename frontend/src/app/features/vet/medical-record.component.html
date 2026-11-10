@@ -52,6 +52,27 @@
       }
     </section>
 
+    @if (hasThermometer()) {
+      <section class="carte">
+        <div class="ligne haut">
+          <div>
+            <h3 class="titre-section">Sa température sur 24 heures</h3>
+            @if (temperatureRange(); as r) { <p class="discret">Sa plage normale va de {{ r.min.toLocaleString('fr-FR') }} à {{ r.max.toLocaleString('fr-FR') }} °C.</p> }
+            @if (lastTemperature() !== null) { <p class="discret">Dernière moyenne horaire à {{ lastTemperature()!.toLocaleString('fr-FR') }} °C.</p> }
+          </div>
+        </div>
+        @if (temperatures(); as points) {
+          @if (points.length) {
+            <app-weight-chart [points]="points" unit="°C" [min]="temperatureRange()?.min ?? null" [max]="temperatureRange()?.max ?? null" />
+          } @else {
+            <p class="vide">Aucune lecture de sa puce sur les dernières 24 heures.</p>
+          }
+        } @else if (temperatures() === null) {
+          <p class="vide">La télémétrie ne répond pas, les températures reviendront avec elle.</p>
+        }
+      </section>
+    }
+
     <section class="carte journal">
       <h3 class="titre-section">Journal du dossier</h3>
       @if (record(); as r) {

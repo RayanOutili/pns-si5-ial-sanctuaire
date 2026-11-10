@@ -60,6 +60,35 @@
     </aside>
   </div>
 
+  @if (whereabouts().length) {
+    <section class="carte capteurs-carte">
+      <div>
+        <h3 class="titre-section">Où sont les animaux</h3>
+        <p class="discret">La passerelle de chaque enclos capte la balise des animaux, et un animal qui n'est plus capté pendant 10 minutes déclenche une alerte.</p>
+      </div>
+      <table>
+        <thead><tr><th>Animal</th><th>Son enclos</th><th>Présence</th><th>Dernière position GPS</th></tr></thead>
+        <tbody>
+          @for (row of whereabouts(); track row.animal.id) {
+            <tr>
+              <td><div class="ligne"><app-avatar [name]="row.animal.name" /><b>{{ row.animal.name }}</b></div></td>
+              <td>{{ row.enclosure }}</td>
+              <td><app-status-badge [tone]="row.tone" [label]="row.presence" /></td>
+              <td>
+                @if (row.position) {
+                  <a class="position" [href]="row.map" target="_blank" rel="noopener"><app-icon name="position" [size]="16" />{{ row.position }}</a>
+                  <div class="petit discret">{{ row.positionAge }}</div>
+                } @else {
+                  <span class="discret">Pas de collier</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+  }
+
   <section class="carte capteurs-carte">
     <div>
       <h3 class="titre-section">Les capteurs</h3>

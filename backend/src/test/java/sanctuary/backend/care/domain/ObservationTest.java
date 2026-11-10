@@ -4,65 +4,72 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
+/** une observation s'écrit avec les mots du soigneur et se signale une seule fois */
 class ObservationTest {
 
-    @Test
-    void recordsAnObservationSuccessfully() {
-        Instant now = Instant.parse("2026-10-14T10:00:00Z");
-        Observation obs = Observation.record("nayla", "camille", ObservationType.OBSERVATION,
-                "Nayla nage bien", false, now);
+    private final Instant now = Instant.parse("2026-10-18T10:00:00Z");
 
-        assertThat(obs.id()).isNotNull();
-        assertThat(obs.animalId()).isEqualTo("nayla");
-        assertThat(obs.keeperId()).isEqualTo("camille");
-        assertThat(obs.type()).isEqualTo(ObservationType.OBSERVATION);
-        assertThat(obs.content()).isEqualTo("Nayla nage bien");
-        assertThat(obs.isFlagged()).isFalse();
-        assertThat(obs.recordedAt()).isEqualTo(now);
+    private Observation limping() {
+        return Observation.write("nayla", "camille", "Nayla boite et a peu mangé", now.minusSeconds(60), now);
     }
 
     @Test
-    void rejectsEmptyAnimalId() {
-        assertThatThrownBy(() -> Observation.record("", "camille", ObservationType.OBSERVATION, "note", false))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("l'identifiant de l'animal est requis");
+    void keepsTheWordsOfTheKeeper() {
+        Observation observation = limping();
+
+        assertThat(observation.text()).isEqualTo("Nayla boite et a peu mangé");
+        assertThat(observation.author()).isEqualTo("camille");
+        assertThat(observation.animalId()).isEqualTo("nayla");
+        assertThat(observation.isFlagged()).isFalse();
     }
 
     @Test
-    void rejectsEmptyKeeperId() {
-        assertThatThrownBy(() -> Observation.record("nayla", "   ", ObservationType.OBSERVATION, "note", false))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("l'identifiant du soigneur est requis");
+    void needsAnAnimalAnAuthorAndSomeText() {
+        assertThatThrownBy(() -> Observation.write(" ", "camille", "boite", now, now))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("animal");
+        assertThatThrownBy(() -> Observation.write("nayla", null, "boite", now, now))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("qui écrit");
+        assertThatThrownBy(() -> Observation.write("nayla", "camille", "  ", now, now))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("texte");
     }
 
     @Test
-    void rejectsEmptyContent() {
-        assertThatThrownBy(() -> Observation.record("nayla", "camille", ObservationType.OBSERVATION, "  ", false))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("le contenu de l'observation ne peut pas être vide");
+    void cannotBeDatedInTheFuture() {
+        assertThatThrownBy(() -> Observation.write("nayla", "camille", "boite", now.plusSeconds(1), now))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("futur");
     }
 
     @Test
-    void allowsFlaggingAndUnflagging() {
-        Observation obs = Observation.record("nayla", "camille", ObservationType.MEAL, "A peu mangé", false);
-        assertThat(obs.isFlagged()).isFalse();
+    void flaggingAnnouncesTheEventWithEverythingTheMedicalRecordNeeds() {
+        Observation observation = limping();
+        Instant at = now.plusSeconds(5);
 
-        obs.flag();
-        assertThat(obs.isFlagged()).isTrue();
+        ObservationFlagged event = observation.flag("camille", at);
 
-        obs.unflag();
-        assertThat(obs.isFlagged()).isFalse();
+        assertThat(observation.isFlagged()).isTrue();
+        assertThat(observation.flaggedBy()).isEqualTo("camille");
+        assertThat(observation.flaggedAt()).isEqualTo(at);
+        assertThat(event).isEqualTo(new ObservationFlagged(observation.id(), "nayla", "camille",
+                "Nayla boite et a peu mangé", now.minusSeconds(60), "camille", at));
     }
 
     @Test
-    void parsesObservationTypeFlexibly() {
-        assertThat(ObservationType.fromString("repas")).isEqualTo(ObservationType.MEAL);
-        assertThat(ObservationType.fromString("MEAL")).isEqualTo(ObservationType.MEAL);
-        assertThat(ObservationType.fromString("Observation")).isEqualTo(ObservationType.OBSERVATION);
-        assertThat(ObservationType.fromString("")).isEqualTo(ObservationType.OBSERVATION);
-        assertThat(ObservationType.fromString(null)).isEqualTo(ObservationType.OBSERVATION);
+    void canOnlyBeFlaggedOnce() {
+        Observation observation = limping();
+        observation.flag("camille", now);
+
+        assertThatThrownBy(() -> observation.flag("alex", now))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("déjà signalée");
+    }
+
+    @Test
+    void flaggingNeedsSomeone() {
+        Observation observation = limping();
+
+        assertThatThrownBy(() -> observation.flag(" ", now))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("qui signale");
+        assertThat(observation.isFlagged()).isFalse();
     }
 }

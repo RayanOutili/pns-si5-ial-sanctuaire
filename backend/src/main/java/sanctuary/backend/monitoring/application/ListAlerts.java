@@ -12,7 +12,7 @@ import sanctuary.backend.monitoring.domain.AlertStatus;
 import sanctuary.backend.monitoring.domain.Subject;
 import sanctuary.backend.registry.application.RegistryDirectory;
 
-/** les alertes à afficher par exemple celles d'un enclos et de ses animaux pour la vue soigneur */
+/** les alertes à afficher par exemple celles d'un enclos de ses animaux et de leurs capteurs pour la vue soigneur */
 @Service
 public class ListAlerts {
 
@@ -37,6 +37,11 @@ public class ListAlerts {
         Set<Subject> subjects = new HashSet<>();
         subjects.add(new Subject("enclosure", enclosureId));
         registry.animalsIn(enclosureId).forEach(animalId -> subjects.add(new Subject("animal", animalId)));
+        // et les capteurs qui les mesurent car leur silence concerne aussi ce qu'on voit sur l'enclos
+        for (Subject measured : Set.copyOf(subjects)) {
+            registry.sensorsOn(measured.type(), measured.id())
+                    .forEach(deviceId -> subjects.add(Subject.sensor(deviceId)));
+        }
         return alerts.findMatching(subjects, statuses);
     }
 }

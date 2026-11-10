@@ -68,7 +68,13 @@ export class WeightChartComponent {
     return LEFT + (n > 1 ? (i * W) / (n - 1) : W);
   }
 
-  readonly label = computed(() => `Courbe sur ${this.points().length} jours`);
+  // moins de deux jours de points donc une courbe heure par heure
+  private readonly hourly = computed(() => {
+    const pts = this.points();
+    return pts.length > 1 && new Date(pts[pts.length - 1].date).getTime() - new Date(pts[0].date).getTime() < 2 * 86_400_000;
+  });
+
+  readonly label = computed(() => `Courbe sur ${this.points().length} ${this.hourly() ? 'heures' : 'jours'}`);
   readonly line = computed(() => this.points().map((p, i) => `${this.x(i)},${this.y(p.moyenne)}`).join(' '));
   readonly last = computed(() => {
     const pts = this.points();
@@ -94,7 +100,9 @@ export class WeightChartComponent {
     return [...new Set(picks)].map((i, k, all) => ({
       x: this.x(i),
       anchor: k === 0 ? 'start' : k === all.length - 1 ? 'end' : 'middle',
-      text: new Date(pts[i].date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }),
+      text: this.hourly()
+        ? new Date(pts[i].date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+        : new Date(pts[i].date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }),
     }));
   });
 }

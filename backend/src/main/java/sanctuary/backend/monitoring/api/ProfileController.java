@@ -1,6 +1,7 @@
 package sanctuary.backend.monitoring.api;
 
 import java.time.Duration;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -28,7 +29,7 @@ class ProfileController {
 
     @GetMapping
     ProfileView get(@PathVariable String type, @PathVariable String id) {
-        return ProfileView.of(configureProfile.profileOf(new Subject(type, id)));
+        return ProfileView.of(configureProfile.profileOf(subject(type, id)));
     }
 
     @PutMapping("/plages/{quantity}")
@@ -36,12 +37,17 @@ class ProfileController {
                        @RequestBody RangeView request) {
         NormalRange range = new NormalRange(request.min(), request.max(), request.tolerance(),
                 Duration.ofSeconds(request.minDurationSeconds()));
-        return ProfileView.of(configureProfile.defineRange(new Subject(type, id), quantity, range));
+        return ProfileView.of(configureProfile.defineRange(subject(type, id), quantity, range));
     }
 
     @DeleteMapping("/plages/{quantity}")
     ProfileView remove(@PathVariable String type, @PathVariable String id, @PathVariable String quantity) {
-        return ProfileView.of(configureProfile.removeRange(new Subject(type, id), quantity));
+        return ProfileView.of(configureProfile.removeRange(subject(type, id), quantity));
+    }
+
+    // le type arrive parfois en capitales comme ANIMAL et on le ramène au nom du domaine
+    private static Subject subject(String type, String id) {
+        return new Subject(type.toLowerCase(Locale.ROOT), id);
     }
 
     record RangeView(double min, double max, double tolerance, long minDurationSeconds) {

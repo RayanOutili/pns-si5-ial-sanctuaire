@@ -5,12 +5,19 @@ import type { Alert, Animal, Enclosure, Sensor } from './api/models';
 export type Tone = 'critique' | 'attention' | 'en-cours' | 'normal' | 'muet';
 export type IconName =
   | 'thermometre' | 'balance' | 'porte' | 'muet' | 'alerte' | 'capteur' | 'chevron' | 'bas'
-  | 'dossier' | 'stethoscope' | 'repas' | 'patte' | 'valider' | 'equipe';
+  | 'dossier' | 'stethoscope' | 'repas' | 'patte' | 'valider' | 'equipe' | 'goutte' | 'position';
 
 const QUANTITIES: Record<string, { label: string; icon: IconName; unit: string }> = {
   water_temperature: { label: 'Température de l\'eau', icon: 'thermometre', unit: '°C' },
   weight: { label: 'Poids', icon: 'balance', unit: 'kg' },
   door_state: { label: 'Porte', icon: 'porte', unit: '' },
+  air_temperature: { label: 'Température de l\'air', icon: 'thermometre', unit: '°C' },
+  air_humidity: { label: 'Humidité de l\'air', icon: 'goutte', unit: '%' },
+  body_temperature: { label: 'Température corporelle', icon: 'thermometre', unit: '°C' },
+  presence: { label: 'Présence', icon: 'patte', unit: '' },
+  // la latitude et la longitude sont deux canaux du même collier
+  latitude: { label: 'Position GPS', icon: 'position', unit: '°' },
+  longitude: { label: 'Position GPS', icon: 'position', unit: '°' },
 };
 
 const ENCLOSURE_TYPES: Record<string, string> = {
@@ -89,11 +96,17 @@ export function alertTitle(alert: Alert): string {
     case 'ON_SITE_CHECK':
       return `${quantityLabel(alert.quantity)} impossible, à vérifier sur place`;
     default:
+      if (alert.quantity === 'door_state') return 'La porte est restée ouverte trop longtemps';
       return `${quantityLabel(alert.quantity)} hors de la normale`;
   }
 }
 
 export function alertSentence(alert: Alert, names: Names): string {
+  // la raison brute d'une porte parle de valeurs 0 et 1 donc on la réécrit
+  const duration = alert.reason.match(/depuis plus de (.+)$/);
+  if (alert.quantity === 'door_state' && alert.kind === 'OUT_OF_NORMAL_RANGE') {
+    return `${names.subject(alert.subject.type, alert.subject.id)}. La porte est ouverte${duration ? ` depuis plus de ${duration[1]}` : ''}.`;
+  }
   const reason = alert.reason.charAt(0).toUpperCase() + alert.reason.slice(1);
   return `${names.subject(alert.subject.type, alert.subject.id)}. ${reason}.`.replace('..', '.');
 }
@@ -145,20 +158,31 @@ export function worstTone(alerts: Alert[]): Tone {
 }
 
 export type OwlState = 'veille' | 'alerte' | 'endormie';
+export type TelemetryState = { dernierBattement: string | null; silencieuse: boolean };
 
 // la chouette s'endort si la télémétrie se tait et s'inquiète si une alerte attend quelqu'un
-export function owlState(alerts: Alert[]): OwlState {
-  if (alerts.some((a) => a.kind === 'TELEMETRY_SILENT')) return 'endormie';
+export function owlState(alerts: Alert[], telemetry: TelemetryState | null = null): OwlState {
+  if (telemetry?.silencieuse || alerts.some((a) => a.kind === 'TELEMETRY_SILENT')) return 'endormie';
   if (alerts.some((a) => a.status === 'OPEN')) return 'alerte';
   return 'veille';
 }
 
-export function owlMessage(alerts: Alert[]): { title: string; text: string } {
-  const state = owlState(alerts);
+export function owlMessage(alerts: Alert[], telemetry: TelemetryState | null = null): { title: string; text: string } {
+  const state = owlState(alerts, telemetry);
   if (state === 'endormie') return { title: 'Hulotte s\'est endormie', text: 'La télémétrie ne donne plus signe de vie.' };
   const open = alerts.filter((a) => a.status === 'OPEN').length;
   if (state === 'alerte') {
     return { title: 'Hulotte s\'inquiète', text: `${plural(open, 'alerte attend', 'alertes attendent')} que quelqu'un s'en occupe.` };
   }
+  if (telemetry?.dernierBattement) {
+    return { title: 'Hulotte veille', text: `La télémétrie a donné signe de vie ${since(telemetry.dernierBattement)}.` };
+  }
   return { title: 'Hulotte veille', text: 'Tout ce qui est ouvert est pris en charge.' };
+}
+
+export function since(iso: string, now = new Date()): string {
+  const seconds = Math.max(0, Math.round((now.getTime() - new Date(iso).getTime()) / 1000));
+  if (seconds < 5) return 'à l\'instant';
+  if (seconds < 60) return `il y a ${seconds} secondes`;
+  return `il y a ${ago(iso, now)}`;
 }

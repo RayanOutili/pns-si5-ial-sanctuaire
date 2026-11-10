@@ -41,31 +41,47 @@ export class IngestionService implements OnModuleInit {
   }
 
   // Message brut : traduction, vérification, rattachement au sujet, enregistrement,
-  // puis republication de la mesure propre pour le backend.
-  // Renvoie la mesure enregistrée, ou undefined si le message est rejeté.
-  async handle(topic: string, payload: Buffer): Promise<AttributedMeasurement | undefined> {
+  // puis republication de chaque mesure propre pour le backend.
+  // Renvoie les mesures enregistrées, aucune si le message est rejeté.
+  async handle(topic: string, payload: Buffer): Promise<AttributedMeasurement[]> {
     const [, sensorType, deviceId] = topic.split('/');
-    let measurement: AttributedMeasurement;
+    let measurements: AttributedMeasurement[];
     try {
-      const translated = translate(sensorType, this.parse(payload));
-      if (translated.deviceId !== deviceId) {
+      const translation = translate(sensorType, this.parse(payload));
+      if (translation.device !== deviceId) {
         throw new RejectedMessageError(
-          `le message vient de ${translated.deviceId} mais arrive sur le topic de ${deviceId}`,
+          `le message vient de ${translation.device} mais arrive sur le topic de ${deviceId}`,
         );
       }
-      checkConsistency(translated);
-      measurement = this.attribute(translated);
+      // un seul canal illisible rejette tout le message pour ne pas en garder une moitié
+      measurements = translation.measurements.map((translated) => {
+        checkConsistency(translated);
+        return this.attribute(translated);
+      });
     } catch (error) {
       if (!(error instanceof RejectedMessageError)) throw error;
       this.logger.warn(`Message rejeté sur ${topic} : ${error.message}`);
       // on garde le message brut et la raison pour pouvoir comprendre plus tard
       await this.rejects.save({ topic, payload, reason: error.message, kind: error.kind });
-      return undefined;
+      return [];
     }
 
+    const saved: AttributedMeasurement[] = [];
+    for (const measurement of measurements) {
+      if (await this.keep(topic, payload, sensorType, measurement)) saved.push(measurement);
+    }
+    return saved;
+  }
+
+  private async keep(
+    topic: string,
+    payload: Buffer,
+    sensorType: string,
+    measurement: AttributedMeasurement,
+  ): Promise<boolean> {
     // une valeur que le capteur ne sait pas mesurer reste hors des courbes
     // mais part au backend comme mesure suspecte car ce peut être une vraie urgence
-    const outOfRange = checkSensorRange(measurement, measuringRange(sensorType));
+    const outOfRange = checkSensorRange(measurement, measuringRange(sensorType, measurement.quantity));
     if (outOfRange) {
       await this.rejects.saveWithMessage(
         { topic, payload, reason: outOfRange, kind: 'out_of_sensor_range' },
@@ -73,7 +89,7 @@ export class IngestionService implements OnModuleInit {
       );
       void this.relay.kick();
       this.logger.warn(`Mesure suspecte sur ${topic} : ${outOfRange}`);
-      return undefined;
+      return false;
     }
 
     const saved = await this.store.save(measurement, measurementMessage(measurement));
@@ -82,7 +98,7 @@ export class IngestionService implements OnModuleInit {
     this.logger.log(
       `Mesure enregistrée pour ${measurement.subject.type} ${measurement.subject.id} : ${measurement.value} ${measurement.unit}`,
     );
-    return measurement;
+    return true;
   }
 
   // Retrouve l'animal ou l'enclos du capteur grâce aux associations du Registre

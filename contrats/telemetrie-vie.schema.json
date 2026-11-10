@@ -1,0 +1,17 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:sanctuaire:contrat:telemetrie-vie",
+  "title": "Battement de cœur de la télémétrie",
+  "description": "Publié régulièrement par la télémétrie sur evenements/telemetrie/vie (QoS 0, sans message retenu ni rejeu). Le backend s'y abonne pour savoir que la télémétrie tourne : s'il n'en reçoit plus pendant un certain délai, il ouvre une alerte « télémétrie muette ». Un battement perdu n'a aucune conséquence.",
+  "type": "object",
+  "required": ["service", "sentAt"],
+  "additionalProperties": false,
+  "properties": {
+    "service": { "type": "string", "minLength": 1, "description": "Nom du service qui émet le battement" },
+    "sentAt": {
+      "type": "string",
+      "description": "Date d'envoi du battement au format ISO 8601, en UTC",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+    }
+  }
+}

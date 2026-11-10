@@ -14,8 +14,10 @@ info:
     Garanties de livraison :
     - au plus une fois (QoS 0) pour les mesures périodiques rapprochées, dont la suivante
       remplace celle qui manque ;
-    - au moins une fois (QoS 1) pour les événements uniques, la santé individuelle et tout
-      ce que publie la télémétrie. Les doublons sont absorbés par les destinataires.
+    - au moins une fois (QoS 1) pour les événements uniques, la santé individuelle et les
+      mesures que publie la télémétrie. Les doublons sont absorbés par les destinataires ;
+    - au plus une fois (QoS 0) pour le battement de cœur de la télémétrie, dont le suivant
+      remplace celui qui manque.
 
 servers:
   local:
@@ -31,17 +33,36 @@ channels:
     title: Messages bruts des capteurs
     description: |
       Chaque capteur publie dans le format de son fabricant, sous son propre identifiant.
-      Seule la télémétrie lit ces messages.
+      Seule la télémétrie lit ces messages. Elle rejette un message dont l'identifiant interne
+      ne correspond pas au `deviceId` du topic.
     parameters:
       type:
         description: Modèle de capteur, qui décide du traducteur utilisé par la télémétrie.
         enum:
           - sonde-bassin
+          - balance
+          - porte
+          - station-climat
+          - puce-thermique
+          - balise
+          - collier-gps
       deviceId:
         description: Identifiant du capteur, qui est aussi le nom de son compte MQTT.
     messages:
       sondeBassin:
         $ref: '#/components/messages/sondeBassin'
+      balance:
+        $ref: '#/components/messages/balance'
+      porte:
+        $ref: '#/components/messages/porte'
+      stationClimat:
+        $ref: '#/components/messages/stationClimat'
+      puceThermique:
+        $ref: '#/components/messages/puceThermique'
+      balise:
+        $ref: '#/components/messages/balise'
+      collierGps:
+        $ref: '#/components/messages/collierGps'
 
   mesures:
     address: evenements/mesures
@@ -63,6 +84,19 @@ channels:
       mesureSuspecte:
         $ref: '#/components/messages/mesureSuspecte'
 
+  battementTelemetrie:
+    address: evenements/telemetrie/vie
+    title: Battement de cœur de la télémétrie
+    description: |
+      Publié toutes les 30 secondes par défaut (variable `HEARTBEAT_INTERVAL_SECONDS`), sans
+      outbox et sans message retenu. Un battement perdu n'a aucune conséquence. Le backend
+      ouvre une alerte « télémétrie muette » quand il n'en reçoit plus pendant 90 secondes. Pas
+      de battement non plus quand la télémétrie est en pause parce que sa base est
+      indisponible.
+    messages:
+      battement:
+        $ref: '#/components/messages/battement'
+
   associations:
     address: evenements/capteurs/{deviceId}
     title: Association d'un capteur à son sujet
@@ -77,12 +111,110 @@ channels:
         $ref: '#/components/messages/association'
 
 operations:
-  capteurPublieMesureBrute:
+  sondeBassinPublieMesure:
     action: send
-    title: Un capteur publie une mesure
-    description: Fait par chaque capteur, uniquement sous son propre identifiant.
+    title: Une sonde de bassin publie une température
+    description: |
+      Fait par chaque sonde, uniquement sous son propre identifiant. Une température
+      toutes les 5 minutes, la suivante remplace celle qui manque.
     channel:
       $ref: '#/channels/capteurs'
+    messages:
+      - $ref: '#/channels/capteurs/messages/sondeBassin'
+    bindings:
+      mqtt:
+        qos: 0
+        bindingVersion: 0.2.0
+
+  balancePubliePesee:
+    action: send
+    title: Une balance publie une pesée
+    description: |
+      Fait par chaque balance, uniquement sous son propre identifiant. Une pesée est rare,
+      elle part donc en QoS 1.
+    channel:
+      $ref: '#/channels/capteurs'
+    messages:
+      - $ref: '#/channels/capteurs/messages/balance'
+    bindings:
+      mqtt:
+        qos: 1
+        bindingVersion: 0.2.0
+
+  portePublieEtat:
+    action: send
+    title: Un capteur de porte publie un changement d'état
+    description: |
+      Fait par chaque capteur de porte, uniquement sous son propre identifiant. Un
+      changement d'état n'arrive qu'une fois, il part donc en QoS 1.
+    channel:
+      $ref: '#/channels/capteurs'
+    messages:
+      - $ref: '#/channels/capteurs/messages/porte'
+    bindings:
+      mqtt:
+        qos: 1
+        bindingVersion: 0.2.0
+
+  stationClimatPublieReleve:
+    action: send
+    title: Une station climat publie un relevé de l'air
+    description: |
+      Fait par chaque station, uniquement sous son propre identifiant. Un relevé porte la
+      température et l'humidité de l'air. La télémétrie en tire deux mesures, une par canal
+      (`<deviceId>-t` et `<deviceId>-h`), que le Registre rattache chacune à son sujet. Un relevé
+      par minute, le suivant remplace celui qui manque.
+    channel:
+      $ref: '#/channels/capteurs'
+    messages:
+      - $ref: '#/channels/capteurs/messages/stationClimat'
+    bindings:
+      mqtt:
+        qos: 0
+        bindingVersion: 0.2.0
+
+  puceThermiquePublieLecture:
+    action: send
+    title: Le lecteur publie la lecture d'une puce thermique
+    description: |
+      La puce implantée sous la peau d'un animal est lue quand il passe devant le lecteur de
+      l'abri. Le lecteur publie sous l'identifiant de la puce. C'est la santé d'un animal et une
+      lecture dépend de son passage, elle part donc en QoS 1.
+    channel:
+      $ref: '#/channels/capteurs'
+    messages:
+      - $ref: '#/channels/capteurs/messages/puceThermique'
+    bindings:
+      mqtt:
+        qos: 1
+        bindingVersion: 0.2.0
+
+  balisePubliePresence:
+    action: send
+    title: La passerelle de l'enclos publie la présence d'une balise
+    description: |
+      La passerelle Bluetooth de l'enclos dit régulièrement si elle capte la balise que porte
+      un animal, sous l'identifiant de la balise. Le constat suivant remplace celui qui manque.
+    channel:
+      $ref: '#/channels/capteurs'
+    messages:
+      - $ref: '#/channels/capteurs/messages/balise'
+    bindings:
+      mqtt:
+        qos: 0
+        bindingVersion: 0.2.0
+
+  collierGpsPubliePosition:
+    action: send
+    title: Un collier GPS publie une position
+    description: |
+      La télémétrie en tire deux mesures, une par canal (`<deviceId>-lat` et `<deviceId>-lon`).
+      Un point pris avec moins de 4 satellites est rejeté. Le point suivant remplace celui
+      qui manque.
+    channel:
+      $ref: '#/channels/capteurs'
+    messages:
+      - $ref: '#/channels/capteurs/messages/collierGps'
     bindings:
       mqtt:
         qos: 0
@@ -140,6 +272,33 @@ operations:
     bindings:
       mqtt:
         qos: 1
+        bindingVersion: 0.2.0
+
+  telemetriePublieBattement:
+    action: send
+    title: La télémétrie publie son battement de cœur
+    description: |
+      Depuis sa connexion de publication, qui jette un message envoyé hors connexion plutôt
+      que de le rejouer en rafale à la reconnexion.
+    channel:
+      $ref: '#/channels/battementTelemetrie'
+    bindings:
+      mqtt:
+        qos: 0
+        bindingVersion: 0.2.0
+
+  backendRecoitBattement:
+    action: receive
+    title: Le backend surveille la vie de la télémétrie
+    description: |
+      Connexion dédiée, avec une session propre et en QoS 0. EMQX ne garde donc aucun battement
+      pendant une coupure, pour que d'anciens battements reçus d'un coup ne cachent pas un
+      vrai silence.
+    channel:
+      $ref: '#/channels/battementTelemetrie'
+    bindings:
+      mqtt:
+        qos: 0
         bindingVersion: 0.2.0
 
   registrePublieAssociation:
@@ -204,6 +363,174 @@ components:
             u: cC
             ts: 1791574800
 
+    balance:
+      name: balance
+      title: Message brut de la balance
+      contentType: application/json
+      payload:
+        type: object
+        required: [dev, w, u, ts]
+        properties:
+          dev:
+            type: string
+            description: Identifiant du capteur.
+          w:
+            type: integer
+            description: Poids en grammes.
+          u:
+            type: string
+            const: g
+          ts:
+            type: integer
+            description: Date de la pesée en secondes depuis 1970.
+      examples:
+        - name: pesee
+          payload:
+            dev: b12
+            w: 9500
+            u: g
+            ts: 1791574860
+
+    porte:
+      name: porte
+      title: Message brut du capteur de porte
+      contentType: application/json
+      payload:
+        type: object
+        required: [id, etat, horodatage]
+        properties:
+          id:
+            type: string
+            description: Identifiant du capteur.
+          etat:
+            type: string
+            enum: [ouverte, fermee]
+          horodatage:
+            type: string
+            format: date-time
+            description: Date du changement d'état au format ISO 8601.
+      examples:
+        - name: porteOuverte
+          payload:
+            id: p3
+            etat: ouverte
+            horodatage: '2026-10-09T19:41:00Z'
+
+    stationClimat:
+      name: stationClimat
+      title: Message brut de la station climat
+      contentType: application/json
+      payload:
+        type: object
+        required: [sn, temp, hum, time]
+        properties:
+          sn:
+            type: string
+            description: Numéro de série de la station.
+          temp:
+            type: number
+            description: Température de l'air en degrés.
+          hum:
+            type: number
+            description: Humidité relative de l'air en pourcentage.
+          time:
+            type: string
+            format: date-time
+            description: Date du relevé au format ISO 8601.
+      examples:
+        - name: releve
+          payload:
+            sn: h5
+            temp: 14.2
+            hum: 76
+            time: '2026-11-08T21:00:00Z'
+
+    puceThermique:
+      name: puceThermique
+      title: Lecture brute d'une puce thermique
+      contentType: application/json
+      payload:
+        type: object
+        required: [chip, dC, ts]
+        properties:
+          chip:
+            type: string
+            description: Identifiant de la puce.
+          dC:
+            type: integer
+            description: Température corporelle en dixièmes de degré.
+          ts:
+            type: integer
+            description: Date de la lecture en secondes depuis 1970.
+      examples:
+        - name: lecture
+          payload:
+            chip: c21
+            dC: 384
+            ts: 1791574800
+
+    balise:
+      name: balise
+      title: Constat de présence d'une balise
+      contentType: application/json
+      payload:
+        type: object
+        required: [beacon, inRange, at]
+        properties:
+          beacon:
+            type: string
+            description: Identifiant de la balise portée par l'animal.
+          inRange:
+            type: boolean
+            description: Vrai si la passerelle de l'enclos capte la balise.
+          rssi:
+            type: integer
+            description: Force du signal en dBm, absente quand la balise n'est pas captée.
+          at:
+            type: string
+            format: date-time
+            description: Date du constat au format ISO 8601.
+      examples:
+        - name: captee
+          payload:
+            beacon: bl2
+            inRange: true
+            rssi: -71
+            at: '2026-11-08T21:00:00Z'
+
+    collierGps:
+      name: collierGps
+      title: Position brute d'un collier GPS
+      contentType: application/json
+      payload:
+        type: object
+        required: [dev, lat, lon, sat, utc]
+        properties:
+          dev:
+            type: string
+            description: Identifiant du collier.
+          lat:
+            type: number
+            description: Latitude en degrés décimaux.
+          lon:
+            type: number
+            description: Longitude en degrés décimaux.
+          sat:
+            type: integer
+            description: Nombre de satellites utilisés pour le point.
+          utc:
+            type: string
+            format: date-time
+            description: Date du point au format ISO 8601.
+      examples:
+        - name: point
+          payload:
+            dev: g8
+            lat: 43.61562
+            lon: 7.07193
+            sat: 7
+            utc: '2026-11-08T21:00:00Z'
+
     mesure:
       name: mesure
       title: Mesure vérifiée
@@ -212,6 +539,27 @@ components:
         schemaFormat: application/schema+json;version=draft-07
         schema:
           $ref: './mesure.schema.json'
+      examples:
+        - name: poids
+          payload:
+            subject:
+              type: animal
+              id: nayla
+            quantity: weight
+            value: 9.5
+            unit: kg
+            recordedAt: '2026-10-09T19:41:00Z'
+            deviceId: b12
+        - name: porte
+          payload:
+            subject:
+              type: enclosure
+              id: bassin-loutres
+            quantity: door_state
+            value: 1
+            unit: état
+            recordedAt: '2026-10-09T19:41:00Z'
+            deviceId: p3
 
     mesureSuspecte:
       name: mesureSuspecte
@@ -221,6 +569,32 @@ components:
         schemaFormat: application/schema+json;version=draft-07
         schema:
           $ref: './mesure-suspecte.schema.json'
+      examples:
+        - name: eauImpossible
+          payload:
+            subject:
+              type: enclosure
+              id: bassin-loutres
+            quantity: water_temperature
+            value: 150
+            unit: °C
+            recordedAt: '2026-10-09T19:40:00Z'
+            deviceId: t7
+            reason: 150 °C hors de la plage de mesure du capteur t7 (-20 à 100 °C), capteur en panne ou situation grave à vérifier sur place
+
+    battement:
+      name: battement
+      title: Battement de cœur
+      contentType: application/json
+      payload:
+        schemaFormat: application/schema+json;version=draft-07
+        schema:
+          $ref: './telemetrie-vie.schema.json'
+      examples:
+        - name: battement
+          payload:
+            service: telemetry
+            sentAt: '2026-10-18T09:30:00Z'
 
     association:
       name: association

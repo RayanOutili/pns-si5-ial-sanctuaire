@@ -1,5 +1,6 @@
 package sanctuary.backend.registry.api;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Set;
@@ -58,7 +59,9 @@ class SensorController {
         }
         checkSubject(request.quantity(), request.subject());
         Sensor sensor = sensors.save(new Sensor(request.deviceId(), request.quantity(),
-                request.subject().type(), request.subject().id()));
+                request.subject().type(), request.subject().id(),
+                request.expectedIntervalSeconds() == null ? Sensor.DEFAULT_EXPECTED_INTERVAL_SECONDS
+                        : request.expectedIntervalSeconds()));
         events.publishEvent(new SensorChanged(sensor.getDeviceId()));
         return SensorView.of(sensor);
     }
@@ -70,6 +73,10 @@ class SensorController {
                 .orElseThrow(() -> new NoSuchElementException("capteur inconnu " + deviceId));
         checkSubject(request.quantity(), request.subject());
         sensor.attachTo(request.quantity(), request.subject().type(), request.subject().id());
+        // sans fréquence dans la requête on garde celle déjà réglée
+        if (request.expectedIntervalSeconds() != null) {
+            sensor.expectEvery(request.expectedIntervalSeconds());
+        }
         events.publishEvent(new SensorChanged(deviceId));
         return SensorView.of(sensors.save(sensor));
     }
@@ -100,16 +107,18 @@ class SensorController {
     record SubjectView(String type, String id) {
     }
 
-    record NewSensor(String deviceId, String quantity, SubjectView subject) {
+    record NewSensor(String deviceId, String quantity, SubjectView subject, Integer expectedIntervalSeconds) {
     }
 
-    record SensorTarget(String quantity, SubjectView subject) {
+    record SensorTarget(String quantity, SubjectView subject, Integer expectedIntervalSeconds) {
     }
 
-    record SensorView(String deviceId, String quantity, SubjectView subject) {
+    record SensorView(String deviceId, String quantity, SubjectView subject, int expectedIntervalSeconds,
+                      Instant installedAt) {
         static SensorView of(Sensor sensor) {
             return new SensorView(sensor.getDeviceId(), sensor.getQuantity(),
-                    new SubjectView(sensor.getSubjectType(), sensor.getSubjectId()));
+                    new SubjectView(sensor.getSubjectType(), sensor.getSubjectId()),
+                    sensor.getExpectedIntervalSeconds(), sensor.getInstalledAt());
         }
     }
 }

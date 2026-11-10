@@ -1,44 +1,33 @@
 package sanctuary.backend.care.application;
 
-import java.util.Comparator;
+import java.time.Instant;
 import java.util.List;
-import java.util.NoSuchElementException;
-import java.util.UUID;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import sanctuary.backend.care.domain.Meal;
 import sanctuary.backend.care.domain.MealRepository;
-import sanctuary.backend.registry.application.RegistryDirectory;
+import sanctuary.backend.care.domain.Period;
 
+/** les repas d'un animal ou de tous ceux d'un enclos sur une période */
 @Service
 public class ListMeals {
 
     private final MealRepository meals;
-    private final RegistryDirectory registry;
+    private final CareAnimals animals;
 
-    public ListMeals(MealRepository meals, RegistryDirectory registry) {
+    public ListMeals(MealRepository meals, CareAnimals animals) {
         this.meals = meals;
-        this.registry = registry;
+        this.animals = animals;
     }
 
     @Transactional(readOnly = true)
-    public List<Meal> list(String enclosureId, String animalId) {
-        if (animalId != null && !animalId.isBlank()) {
-            return meals.findByAnimalId(animalId);
+    public List<Meal> list(String animalId, String enclosureId, Instant from, Instant to) {
+        Period period = new Period(from, to);
+        Set<String> animalIds = animals.animalsOf(animalId, enclosureId);
+        if (animalIds.isEmpty()) {
+            return List.of();
         }
-        if (enclosureId != null && !enclosureId.isBlank()) {
-            List<String> animalIds = registry.animalsIn(enclosureId);
-            return animalIds.stream()
-                    .flatMap(id -> meals.findByAnimalId(id).stream())
-                    .sorted(Comparator.comparing(Meal::mealAt).reversed())
-                    .toList();
-        }
-        return meals.findAll();
-    }
-
-    @Transactional(readOnly = true)
-    public Meal get(UUID id) {
-        return meals.findById(id)
-                .orElseThrow(() -> new NoSuchElementException("repas inconnu : " + id));
+        return meals.findByAnimals(animalIds, period);
     }
 }

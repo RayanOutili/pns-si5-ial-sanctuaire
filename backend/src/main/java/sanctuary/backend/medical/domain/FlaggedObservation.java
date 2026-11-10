@@ -1,47 +1,18 @@
 package sanctuary.backend.medical.domain;
 
 import java.time.Instant;
-import java.util.Objects;
 import java.util.UUID;
 
-/** Observation signalée par un soigneur rattachée au dossier médical */
-public class FlaggedObservation {
+/** une observation de soigneur signalée au vétérinaire telle qu'elle a été écrite */
+public record FlaggedObservation(UUID observationId, String author, String text, Instant observedAt,
+                                 String flaggedBy, Instant flaggedAt) {
 
-    private final UUID id;
-    private final UUID observationId;
-    private final String author;
-    private final String text;
-    private final Instant observedAt;
-
-    public FlaggedObservation(UUID id, UUID observationId, String author, String text, Instant observedAt) {
-        this.id = id != null ? id : UUID.randomUUID();
-        this.observationId = Objects.requireNonNull(observationId, "l'identifiant d'observation est requis");
-        this.author = Objects.requireNonNull(author, "l'auteur est requis");
-        this.text = Objects.requireNonNull(text, "le texte de l'observation est requis");
-        this.observedAt = observedAt != null ? observedAt : Instant.now();
-    }
-
-    public FlaggedObservation(UUID observationId, String author, String text, Instant observedAt) {
-        this(UUID.randomUUID(), observationId, author, text, observedAt);
-    }
-
-    public UUID getId() {
-        return id;
-    }
-
-    public UUID getObservationId() {
-        return observationId;
-    }
-
-    public String getAuthor() {
-        return author;
-    }
-
-    public String getText() {
-        return text;
-    }
-
-    public Instant getObservedAt() {
-        return observedAt;
+    public FlaggedObservation {
+        Checks.present(observationId, "l'identifiant de l'observation est obligatoire");
+        Checks.text(author, "il faut dire qui a écrit l'observation");
+        Checks.text(text, "le texte de l'observation est obligatoire");
+        Checks.present(observedAt, "la date de l'observation est obligatoire");
+        Checks.text(flaggedBy, "il faut dire qui a signalé l'observation");
+        Checks.present(flaggedAt, "la date du signalement est obligatoire");
     }
 }

@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -18,49 +17,47 @@ import sanctuary.backend.care.domain.Eaten;
 import sanctuary.backend.care.domain.Meal;
 
 /**
- * API REST pour la saisie et la consultation des repas des animaux.
- * Route : /api/soins/repas
+ * les repas donnés aux animaux du plus récent au plus ancien
+ * pas d'authentification pour l'instant on l'ajoutera avec le module dédié
  */
 @RestController
 @RequestMapping("/api/soins/repas")
-public class MealController {
+class MealController {
 
     private final RecordMeal recordMeal;
     private final ListMeals listMeals;
 
-    public MealController(RecordMeal recordMeal, ListMeals listMeals) {
+    MealController(RecordMeal recordMeal, ListMeals listMeals) {
         this.recordMeal = recordMeal;
         this.listMeals = listMeals;
     }
 
+    // un animal ou un enclos et une période facultative du et au inclus
+    @GetMapping
+    List<MealView> list(@RequestParam(name = "animal", required = false) String animalId,
+                        @RequestParam(name = "enclos", required = false) String enclosureId,
+                        @RequestParam(name = "du", required = false) Instant from,
+                        @RequestParam(name = "au", required = false) Instant to) {
+        return listMeals.list(animalId, enclosureId, from, to).stream().map(MealView::of).toList();
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public MealView record(@RequestBody NewMeal request) {
-        String keeperId = request.author() != null && !request.author().isBlank()
-                ? request.author().trim()
-                : (request.keeperId() != null && !request.keeperId().isBlank() ? request.keeperId().trim() : "camille");
-        Eaten eaten = Eaten.fromString(request.eaten());
-        Meal saved = recordMeal.handle(
-                request.animalId(),
-                keeperId,
-                request.food(),
-                request.quantityGrams(),
-                eaten,
-                request.mealAt() != null ? request.mealAt() : Instant.now()
-        );
-        return MealView.of(saved);
+    MealView serve(@RequestBody NewMeal request) {
+        return MealView.of(recordMeal.handle(request.animalId(), request.author(), request.mealAt(),
+                request.food(), request.quantityGrams(), request.eaten()));
     }
 
-    @GetMapping
-    public List<MealView> list(@RequestParam(name = "enclos", required = false) String enclosureId,
-                               @RequestParam(name = "animalId", required = false) String animalId) {
-        return listMeals.list(enclosureId, animalId).stream()
-                .map(MealView::of)
-                .toList();
+    record NewMeal(String animalId, String author, Instant mealAt, String food, double quantityGrams,
+                   Eaten eaten) {
     }
 
-    @GetMapping("/{id}")
-    public MealView get(@PathVariable UUID id) {
-        return MealView.of(listMeals.get(id));
+    record MealView(UUID id, String animalId, String author, Instant mealAt, String food,
+                    double quantityGrams, String eaten) {
+
+        static MealView of(Meal meal) {
+            return new MealView(meal.id(), meal.animalId(), meal.author(), meal.mealAt(), meal.food(),
+                    meal.quantityGrams(), meal.eaten().name());
+        }
     }
 }

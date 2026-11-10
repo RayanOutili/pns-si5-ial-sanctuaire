@@ -1,16 +1,10 @@
 package sanctuary.backend.medical.domain;
 
-import java.util.Optional;
-import java.util.UUID;
-
-/** Port de persistance défini par le domaine pour l'agrégat MedicalRecord */
+/** le domaine dit ce dont il a besoin et l'adaptateur JPA le fournit */
 public interface MedicalRecordRepository {
 
-    MedicalRecord save(MedicalRecord record);
+    // un animal sans dossier en base reçoit un dossier vide
+    MedicalRecord load(String animalId);
 
-    Optional<MedicalRecord> findByAnimalId(String animalId);
-
-    Optional<MedicalRecord> findById(UUID id);
-
-    boolean existsByAnimalId(String animalId);
+    void save(MedicalRecord record);
 }

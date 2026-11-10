@@ -2,105 +2,53 @@ package sanctuary.backend.care.infrastructure.persistence;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 import sanctuary.backend.care.domain.Observation;
-import sanctuary.backend.care.domain.ObservationType;
 
-/** Forme en base de l'observation dans le schéma care */
+/** la forme d'une observation en base que le domaine ne voit jamais */
 @Entity
 @Table(schema = "care", name = "observation")
-public class ObservationEntity {
+class ObservationEntity {
 
     @Id
     private UUID id;
 
-    @Column(name = "animal_id", nullable = false)
+    @Column(name = "animal_id")
     private String animalId;
 
-    @Column(name = "keeper_id", nullable = false)
-    private String keeperId;
+    private String author;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
-    private ObservationType type;
-
-    @Column(nullable = false, columnDefinition = "TEXT")
     private String content;
 
-    @Column(name = "recorded_at", nullable = false)
-    private Instant recordedAt;
+    @Column(name = "observed_at")
+    private Instant observedAt;
 
-    @Column(nullable = false)
-    private boolean flagged;
+    @Column(name = "flagged_by")
+    private String flaggedBy;
+
+    @Column(name = "flagged_at")
+    private Instant flaggedAt;
 
     protected ObservationEntity() {
+
     }
 
-    public ObservationEntity(UUID id, String animalId, String keeperId, ObservationType type,
-                             String content, Instant recordedAt, boolean flagged) {
-        this.id = id;
-        this.animalId = animalId;
-        this.keeperId = keeperId;
-        this.type = type;
-        this.content = content;
-        this.recordedAt = recordedAt;
-        this.flagged = flagged;
+    static ObservationEntity from(Observation observation) {
+        ObservationEntity entity = new ObservationEntity();
+        entity.id = observation.id();
+        entity.animalId = observation.animalId();
+        entity.author = observation.author();
+        entity.content = observation.text();
+        entity.observedAt = observation.observedAt();
+        entity.flaggedBy = observation.flaggedBy();
+        entity.flaggedAt = observation.flaggedAt();
+        return entity;
     }
 
-    public static ObservationEntity from(Observation observation) {
-        return new ObservationEntity(
-                observation.id(),
-                observation.animalId(),
-                observation.keeperId(),
-                observation.type(),
-                observation.content(),
-                observation.recordedAt(),
-                observation.isFlagged()
-        );
-    }
-
-    public Observation toDomain() {
-        return new Observation(
-                id,
-                animalId,
-                keeperId,
-                type,
-                content,
-                recordedAt,
-                flagged
-        );
-    }
-
-    public UUID getId() {
-        return id;
-    }
-
-    public String getAnimalId() {
-        return animalId;
-    }
-
-    public String getKeeperId() {
-        return keeperId;
-    }
-
-    public ObservationType getType() {
-        return type;
-    }
-
-    public String getContent() {
-        return content;
-    }
-
-    public Instant getRecordedAt() {
-        return recordedAt;
-    }
-
-    public boolean isFlagged() {
-        return flagged;
+    Observation toDomain() {
+        return new Observation(id, animalId, author, content, observedAt, flaggedBy, flaggedAt);
     }
 }

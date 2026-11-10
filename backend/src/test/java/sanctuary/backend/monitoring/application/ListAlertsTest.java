@@ -32,6 +32,19 @@ class ListAlertsTest {
     }
 
     @Test
+    void includesTheSensorsOfTheEnclosureAndOfItsAnimals() {
+        when(registry.subjectExists("enclosure", "bassin-loutres")).thenReturn(true);
+        when(registry.animalsIn("bassin-loutres")).thenReturn(List.of("nayla"));
+        when(registry.sensorsOn("enclosure", "bassin-loutres")).thenReturn(List.of("t7", "p3"));
+        when(registry.sensorsOn("animal", "nayla")).thenReturn(List.of("b12"));
+
+        listAlerts.list("bassin-loutres", Set.of());
+
+        verify(alerts).findMatching(Set.of(new Subject("enclosure", "bassin-loutres"), new Subject("animal", "nayla"),
+                new Subject("sensor", "t7"), new Subject("sensor", "p3"), new Subject("sensor", "b12")), Set.of());
+    }
+
+    @Test
     void withoutEnclosureListsEverything() {
         listAlerts.list(null, Set.of());
 

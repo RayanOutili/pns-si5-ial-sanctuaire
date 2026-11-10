@@ -92,3 +92,12 @@ td.id {
   font-weight: 800;
   color: var(--action-violet);
 }
+
+.position {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 800;
+  color: var(--action-violet);
+  text-decoration: none;
+}

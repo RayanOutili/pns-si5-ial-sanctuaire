@@ -110,9 +110,9 @@ class EvaluatorTest {
         Instant first = Instant.parse("2026-10-04T12:00:00Z");
 
         Evaluation start = evaluator.evaluate(patientProfile, waterAt(24, first), Optional.empty(), Optional.empty());
-        assertThat(start).isEqualTo(new Evaluation.StartBreach(new Breach(otterPool, "water_temperature", first)));
+        assertThat(start).isEqualTo(new Evaluation.StartBreach(new Breach(otterPool, "water_temperature", first, 24, "°C")));
 
-        Optional<Breach> breach = Optional.of(new Breach(otterPool, "water_temperature", first));
+        Optional<Breach> breach = Optional.of(new Breach(otterPool, "water_temperature", first, 24, "°C"));
         assertThat(evaluator.evaluate(patientProfile, waterAt(24, first.plusSeconds(300)), Optional.empty(), breach))
                 .isInstanceOf(Evaluation.NothingToDo.class);
         assertThat(evaluator.evaluate(patientProfile, waterAt(24, first.plusSeconds(600)), Optional.empty(), breach))
@@ -121,7 +121,7 @@ class EvaluatorTest {
 
     @Test
     void forgetsAShortBreach() {
-        Optional<Breach> breach = Optional.of(new Breach(otterPool, "water_temperature", Instant.now()));
+        Optional<Breach> breach = Optional.of(new Breach(otterPool, "water_temperature", Instant.now(), 24, "°C"));
 
         assertThat(evaluator.evaluate(patientProfile, waterAt(21), Optional.empty(), breach))
                 .isInstanceOf(Evaluation.ClearBreach.class);
