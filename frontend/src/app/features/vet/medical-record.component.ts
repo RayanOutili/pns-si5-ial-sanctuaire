@@ -5,6 +5,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { SanctuaryApi } from '../../core/api/sanctuary-api.service';
+import { AuthService } from '../../core/auth/auth.service';
 import { Watch } from '../../core/watch.service';
 import type { Alert, Animal, Enclosure, JournalEntry, MedicalRecord, MonitoringProfile, Sensor, SeriesPoint, Treatment } from '../../core/api/models';
 import { SPACES } from '../../core/spaces';
@@ -37,7 +38,9 @@ type Form = 'consultation' | 'traitement' | 'seuils' | null;
 export class MedicalRecordComponent {
   private readonly api = inject(SanctuaryApi);
   private readonly watch = inject(Watch);
-  readonly user = SPACES.veterinaire.user;
+  // readonly user = SPACES.veterinaire.user;
+  private readonly auth = inject(AuthService);
+  get user() { return this.auth.user()!; }
   readonly animalId = signal('');
 
   readonly animal = signal<Animal | null>(null);

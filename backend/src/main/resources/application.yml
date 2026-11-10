@@ -40,3 +40,9 @@ management:
         health: sante
       exposure:
         include: health
+
+
+jwt:
+  secret: ${JWT_SECRET}
+  access_expiration: ${JWT_ACCESS_EXPIRATION:900000} #15min
+  refresh_expiration: ${JWT_REFRESH_EXPIRATION:604800000} #1semaine par défaut

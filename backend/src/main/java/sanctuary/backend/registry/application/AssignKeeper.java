@@ -32,6 +32,13 @@ public class AssignKeeper {
     }
 
     @Transactional
+    public void assignToAll(String keeperId, LocalDate date) {
+        enclosures.findAll().forEach(enclosure ->
+                assignments.findByKeeperIdAndEnclosureIdAndEndDateIsNull(keeperId, enclosure.getId())
+                        .orElseGet(() -> assignments.save(new KeeperAssignment(keeperId, enclosure.getId(), date))));
+    }
+
+    @Transactional
     public void unassign(String keeperId, String enclosureId, LocalDate date) {
         KeeperAssignment assignment = assignments.findByKeeperIdAndEnclosureIdAndEndDateIsNull(keeperId, enclosureId)
                 .orElseThrow(() -> new NoSuchElementException(keeperId + " ne s'occupe pas de l'enclos " + enclosureId));

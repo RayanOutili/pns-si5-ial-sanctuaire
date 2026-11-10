@@ -3,15 +3,16 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { SanctuaryApi } from '../../core/api/sanctuary-api.service';
+import { AuthService } from '../../core/auth/auth.service';
 import { Watch } from '../../core/watch.service';
 import type { Alert, Animal, Enclosure, Sensor } from '../../core/api/models';
-import { SPACES } from '../../core/spaces';
 import { Names, longDate, owlMessage, owlState, plural, worstTone } from '../../core/wording';
 import { AvatarComponent } from '../../shared/avatar.component';
 import { HeaderBandComponent } from '../../shared/header-band.component';
 import { IconComponent } from '../../shared/icon.component';
 import { OwlComponent } from '../../shared/owl.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
+import {SPACES} from "../../core/spaces";
 
 /** tous les animaux du refuge pour ouvrir leur dossier médical */
 @Component({
@@ -62,8 +63,10 @@ import { StatusBadgeComponent } from '../../shared/status-badge.component';
 })
 export class AnimalRecordsComponent {
   private readonly api = inject(SanctuaryApi);
+  private readonly auth = inject(AuthService);
+  get user() { return this.auth.user()!; }
   private readonly watch = inject(Watch);
-  readonly user = SPACES.veterinaire.user;
+  // readonly user = SPACES.veterinaire.user;
   readonly today = longDate();
   readonly animals = signal<Animal[]>([]);
   private readonly enclosures = signal<Enclosure[]>([]);
