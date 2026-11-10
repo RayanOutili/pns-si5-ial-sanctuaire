@@ -27,7 +27,7 @@ grandeur et type.
 
 ## Conséquences
 
-- Le tableau des garanties par donnée vit dans [les échanges](../architecture.md#au-plus-une-fois-au-moins-une-fois).
+- Le tableau des garanties par donnée vit dans [les échanges](../architecture.md#les-échanges-et-leurs-garanties).
 - Tous les traitements doivent supporter un message reçu deux fois. La clé de la table des
   mesures et l'index unique des alertes actives le garantissent jusque dans les bases.
 - Deux mesures du même capteur dans la même seconde passent pour un doublon (voir la
