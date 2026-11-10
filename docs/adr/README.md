@@ -20,4 +20,3 @@ Une décision remplacée n'est pas effacée, sa nouvelle version dit ce qu'elle 
 | [0012](0012-comptes-et-droits-sur-le-broker.md) | Des comptes et des droits par topic sur le broker | acceptée |
 | [0013](0013-capteurs-a-plusieurs-grandeurs.md) | Un canal par grandeur pour les capteurs qui en mesurent plusieurs | acceptée |
 | [0014](0014-position-gps-poussee-par-le-collier.md) | Une position GPS poussée par le collier en MQTT | acceptée, remplace l'interrogation de l'API du fabricant |
-| [0015](0015-pas-de-serveur-d-identite.md) | Pas de serveur d'identité | acceptée, pas développée |

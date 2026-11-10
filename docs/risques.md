@@ -35,8 +35,8 @@ regroupés plus bas, pour montrer d'où on part.
 | # | Composant | Défaillance | Effet | Cause | Contrôle actuel | G | O | D | Priorité | Action |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 1 | Surveillance | personne ne voit une alerte | un animal n'est pas pris en charge, la nuit par exemple | l'alerte n'arrive que sur les écrans ouverts | alerte enregistrée et poussée en direct aux écrans ouverts, Hulotte s'inquiète dans le bandeau | 10 | 5 | 7 | **350** | prévenir l'équipe de garde par SMS ou courriel, depuis un écouteur de `AlertRaised` qui existe déjà |
-| 2 | Backend | accès non autorisé ou identité inventée | dossier médical lu ou modifié par n'importe qui, journal qui dit qui a été déclaré et pas qui a agi | l'authentification n'est pas développée | aucune route n'est exposée hors de Traefik, chaque espace signe avec une identité de démonstration | 7 | 5 | 9 | **315** | module d'authentification avec des jetons qui portent le rôle, identité du journal prise dans le jeton ([ADR 0015](adr/0015-pas-de-serveur-d-identite.md)) |
-| 3 | Capteur | il dérive en restant vraisemblable | une alerte de santé manquée, ou une fausse alerte | usure, étalonnage | une valeur hors de la plage du capteur devient suspecte, une valeur hors de la plage normale ouvre une alerte. Une dérive qui reste dans la plage normale n'est pas vue | 9 | 3 | 9 | **243** | comparer les capteurs voisins, par exemple la sonde du bassin et la station climat, et planifier l'étalonnage |
+| 2 | Capteur | il dérive en restant vraisemblable | une alerte de santé manquée, ou une fausse alerte | usure, étalonnage | une valeur hors de la plage du capteur devient suspecte, une valeur hors de la plage normale ouvre une alerte. Une dérive qui reste dans la plage normale n'est pas vue | 9 | 3 | 9 | **243** | comparer les capteurs voisins, par exemple la sonde du bassin et la station climat, et planifier l'étalonnage |
+| 3 | Backend | accès non autorisé ou identité inventée | dossier médical lu ou modifié par quelqu'un qui n'en a pas le droit, journal qui dit qui a été déclaré et pas qui a agi | l'inscription est ouverte et chacun y choisit son rôle, le nom qui signe une saisie vient de la requête | comptes avec mot de passe, jeton JWT dans un cookie `httpOnly`, routes réservées par rôle | 7 | 4 | 8 | **224** | inscription réservée à la direction, nom du journal pris dans le jeton |
 | 4 | Surveillance | une grandeur n'a pas de plage normale | aucune alerte de seuil pour elle, sans le moindre signal | les plages se règlent une à une | toutes les grandeurs de démonstration ont une plage, sauf la position GPS. Une mesure suspecte ouvre une alerte même sans plage | 9 | 3 | 8 | **216** | montrer dans la vue direction les capteurs dont la grandeur n'a pas de plage |
 | 5 | Surveillance | une alerte « à vérifier sur place » n'est jamais résolue | les mesures suspectes suivantes du même sujet et de la même grandeur sont seulement journalisées | elle ne se ferme qu'à la main, et une seule est active à la fois | l'alerte reste affichée sur les écrans, avec son âge dans la vue direction | 8 | 4 | 6 | **192** | relancer l'équipe au-delà d'une heure |
 | 6 | Télémétrie | deux mesures du même capteur dans la même seconde | la seconde est prise pour un doublon et jetée | la clé de la table est l'instant, le capteur et la grandeur, et plusieurs capteurs datent à la seconde | aucun | 5 | 4 | 9 | **180** | dater à la milliseconde ou ajouter un numéro de séquence |
@@ -48,9 +48,10 @@ regroupés plus bas, pour montrer d'où on part.
 | 12 | Hébergement | la machine tombe | tout s'arrête | une seule machine | aucun, les données sont dans des volumes Docker de cette machine | 10 | 2 | 3 | **60** | sauvegardes des deux bases, puis une seconde machine |
 | 13 | Télémétrie | elle s'arrête | plus aucune mesure ni alerte | plantage, mise à jour, base des mesures indisponible | voir le Bowtie plus bas | 9 | 3 | 2 | **54** | garder le dernier battement en base |
 
-Les priorités les plus hautes sont aussi celles des parties non développées, l'authentification
-et les notifications hors des écrans (voir le README). Les risques de gravité 9 ou 10 (3, 4, 8,
-12, 13) ont tous une action, même quand leur priorité reste basse.
+La priorité la plus haute est celle d'une partie non développée, les notifications hors des
+écrans (voir le README). L'accès non autorisé a baissé depuis l'arrivée des comptes, mais reste
+haut tant que l'inscription est ouverte. Les risques de gravité 9 ou 10 (2, 4, 8, 12, 13) ont tous
+une action, même quand leur priorité reste basse.
 
 ## Les risques que l'architecture a déjà fait baisser
 

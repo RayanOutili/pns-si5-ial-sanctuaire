@@ -55,7 +55,8 @@ telemetrie/src/
     series-store.service.ts                                           lecture brute et des agrégats
     rejected-message.entity.ts, rejected-message-store.service.ts     les messages rejetés
     storage.module.ts   connexion TypeORM et liste des migrations
-    migrations/         une classe par évolution du schéma, numérotée
+    migrations/         une classe par évolution du schéma, numérotée, dont 30 jours de
+                        mesures de démonstration pour Nayla et le bassin
   series/            l'historique des mesures, servi sur /series
     series.controller.ts   GET /series et GET /series/derniere
     series.service.ts      séries brutes ou agrégées, plafond de points
@@ -98,6 +99,12 @@ plus ou moins détaillées selon son importance.
 
 ```
 backend/src/main/java/sanctuary/backend/
+  auth/              Authentification, contexte générique, en couches simples
+    controller/        /api/auth : inscription, connexion, renouvellement, déconnexion,
+                       compte connecté, comptes et rôles
+    model/, repository/  compte, rôle et jeton de renouvellement, repositories Spring Data
+    security/          filtre qui lit le jeton, jetons JWT, routes réservées par rôle
+    service/           chargement d'un compte et jetons de renouvellement
   monitoring/        Surveillance, contexte cœur, en hexagonal
     domain/            modèle et règles, sans Spring ni JPA : alerte, plage normale, profil,
                        évaluateur, dépassement, évaluateur de silence
@@ -159,12 +166,12 @@ restent plus simples. Ces règles ne restent pas qu'écrites, `ArchitectureTest`
 ArchUnit à chaque build.
 
 Chaque module a son propre schéma dans la base du backend : `registry`, `monitoring`, `care` et
-`medical`. Les migrations sont numérotées dans l'ordre et préfixées par le module concerné, par exemple
+`medical`. Les comptes sont dans le schéma par défaut. Les migrations sont numérotées dans l'ordre et préfixées par le module concerné, par exemple
 `V3__monitoring_schema.sql`.
 
 | Migrations | Contenu |
 |---|---|
-| `V1`, `V3`, `V5`, `V6`, `V8`, `V10`, `V12` à `V14`, `V17` à `V22` | les schémas. Registre : enclos et capteurs (V1), animaux (V6), affectations des animaux (V8) et des soigneurs (V10), fréquence attendue et date d'installation des capteurs (V17). Surveillance : plages normales et alertes (V3), type d'alerte (V5), tolérance et dépassements (V12), prise en charge (V13), messages illisibles (V14), activité des capteurs (V18), types d'alerte de silence (V19), valeur gardée dans les dépassements (V22). Soins quotidiens (V20) et dossier médical (V21) |
+| `V1`, `V3`, `V5`, `V6`, `V8`, `V10`, `V12` à `V14`, `V17` à `V22`, `V27` à `V29` | les schémas. Registre : enclos et capteurs (V1), animaux (V6), affectations des animaux (V8) et des soigneurs (V10), fréquence attendue et date d'installation des capteurs (V17). Surveillance : plages normales et alertes (V3), type d'alerte (V5), tolérance et dépassements (V12), prise en charge (V13), messages illisibles (V14), activité des capteurs (V18), types d'alerte de silence (V19), valeur gardée dans les dépassements (V22). Soins quotidiens (V20) et dossier médical (V21). Comptes (V27), jetons de renouvellement (V28) et rôles (V29) |
 | `V2`, `V4`, `V7`, `V9`, `V11`, `V15`, `V16`, `V23` à `V26` | les données de démonstration : le bassin des loutres et la sonde t7 (V2), la plage de l'eau (V4), les loutres Nayla et Oscar (V7 et V9), la soigneuse (V11), la balance et le capteur de porte (V15), la plage de poids de Nayla (V16), la porte du bassin qui doit rester fermée (V23), la station climat (V24), la puce thermique de Nayla (V25), les balises et le collier GPS (V26), chacun avec ses plages |
 
 Un module ne lit jamais les tables d'un autre. Il appelle le service que l'autre expose, ou
@@ -177,15 +184,16 @@ par `RegistryDirectory` pour savoir si un sujet existe.
 frontend/src/
   styles/            couleurs de la DA en variables CSS, styles de base et du bandeau
   app/
-    core/              client unique des routes du backend, espaces et identités de
-                       démonstration, mots affichés pour les codes du backend, écoute du flux
-                       des alertes et de l'état de la télémétrie
+    core/              client unique des routes du backend, espaces, compte connecté et garde
+                       des routes par rôle, mots affichés pour les codes du backend, écoute du
+                       flux des alertes et de l'état de la télémétrie
     shared/            composants partagés : la chouette Hulotte, le bandeau, le badge de
                        statut, la jauge de plage, la carte d'alerte, l'avatar, la courbe
     features/
+      auth/              connexion et inscription, /login et /register
       keeper/            espace soigneur, /soigneur
       vet/               espace vétérinaire, /veterinaire et /veterinaire/animaux/{id}
-      direction/         espace direction, /direction
+      direction/         espace direction, /direction, et ses comptes, /direction/equipe
 frontend/Dockerfile    build Angular puis image nginx
 frontend/nginx.conf    renvoie index.html pour les routes Angular
 ```

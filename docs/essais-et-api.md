@@ -14,6 +14,8 @@ copier `.env.example` en `.env`, que docker compose lit tout seul.
 | `BACKEND_DB_NAME`, `BACKEND_DB_USER`, `BACKEND_DB_PASSWORD` | `sanctuary`, `backend`, `backend` | base du backend |
 | `MQTT_TELEMETRY_USER`, `MQTT_TELEMETRY_PASSWORD` | `telemetry`, `telemetrie-demo` | compte MQTT de la télémétrie |
 | `MQTT_BACKEND_USER`, `MQTT_BACKEND_PASSWORD` | `backend`, `backend-demo` | compte MQTT du backend |
+| `JWT_SECRET` | un secret de démonstration | clé qui signe les jetons de connexion |
+| `JWT_ACCESS_EXPIRATION`, `JWT_REFRESH_EXPIRATION` | 15 minutes et une semaine, en millisecondes | durée du jeton et du jeton de renouvellement |
 
 La télémétrie lit aussi `HEARTBEAT_INTERVAL_SECONDS`, l'intervalle de son battement de cœur
 (30 secondes par défaut). `docker-compose.yml` ne la transmet pas : pour la changer, il faut
@@ -67,6 +69,23 @@ L'eau et l'air suivent l'heure de la journée avec un peu de bruit, le poids bou
 grammes, et Oscar se promène à quelques mètres du bassin. Le scénario reste toujours dans les
 plages normales : les alertes viennent de ce qu'on provoque à la main.
 
+## Se connecter en ligne de commande
+
+Les essais qui touchent à l'API demandent un compte du bon rôle. On en crée un par rôle, et on
+garde le cookie de chacun dans un fichier :
+
+```bash
+for compte in camille:SOIGNEUR veto:VETERINAIRE direction:DIRECTION; do
+  nom=${compte%%:*}; role=${compte##*:}
+  curl -s -X POST http://localhost/api/auth/register -H 'Content-Type: application/json' -d "{\"username\":\"$nom\",\"password\":\"refuge\",\"role\":\"$role\"}"
+  curl -s -c $nom.txt -X POST http://localhost/api/auth/login -H 'Content-Type: application/json' -d "{\"username\":\"$nom\",\"password\":\"refuge\"}"
+done
+```
+
+`-b camille.txt` envoie ensuite la requête au nom de la soigneuse, `-b veto.txt` au nom du
+vétérinaire et `-b direction.txt` au nom de la direction. Le jeton dure 15 minutes, on relance la
+boucle quand les routes répondent 401.
+
 ## Les essais pas à pas
 
 ### Essayer le silence
@@ -92,7 +111,7 @@ La porte du bassin doit rester fermée, et une porte ouverte plus de 15 minutes 
 même si le capteur ne renvoie plus rien. Pour ne pas attendre, on raccourcit la durée.
 
 1. `SCENARIO_SANS=p3 docker compose up -d simulateurs`
-2. `curl -X PUT http://localhost/api/surveillance/profils/enclosure/bassin-loutres/plages/door_state -H 'Content-Type: application/json' -d '{"min":0,"max":0,"tolerance":0,"minDurationSeconds":45}'`
+2. `curl -b veto.txt -X PUT http://localhost/api/surveillance/profils/enclosure/bassin-loutres/plages/door_state -H 'Content-Type: application/json' -d '{"min":0,"max":0,"tolerance":0,"minDurationSeconds":45}'`
 3. `docker compose run --rm simulateurs node porte.js --ouvrir`, puis ne plus rien envoyer.
 4. Une quarantaine de secondes plus tard, plus une vérification de 15 secondes au plus, l'alerte
    apparaît d'elle-même dans l'espace soigneur.
@@ -145,13 +164,31 @@ docker compose run --rm simulateurs node -e "const c=require('mqtt').connect('mq
 
 ## Les routes de l'API
 
-Toutes les routes passent par Traefik, sur `http://localhost`. Elles n'ont pas d'authentification.
+Toutes les routes passent par Traefik, sur `http://localhost`. À part `/api/sante` et l'inscription,
+la connexion, le renouvellement et la déconnexion, elles demandent le cookie `accessToken` posé à la
+connexion, ou le même jeton dans un en-tête `Authorization: Bearer`. Sans jeton valable, ou avec
+un rôle qui n'a pas accès, la réponse est 401.
+
+| Routes | Rôles qui y ont accès |
+|---|---|
+| `/api/registre` | les trois |
+| `/api/soins` | soigneur |
+| `/api/dossier-medical` | vétérinaire |
+| `/api/surveillance/profils` | soigneur et vétérinaire |
+| `/api/auth/users` | direction |
+| les autres, dont les alertes, le flux et les séries | tout compte connecté |
+
 
 | Route | Ce qu'elle fait |
 |---|---|
 | `GET /api/sante` | l'état du backend |
+| `POST /api/auth/register` | crée un compte, corps `{"username": "...", "password": "...", "role": "SOIGNEUR"}`. Le rôle vaut `SOIGNEUR`, `VETERINAIRE` ou `DIRECTION`, soigneur s'il manque |
+| `POST /api/auth/login` | se connecte avec le même corps sans le rôle, et pose les cookies `accessToken` et `refreshToken` |
+| `POST /api/auth/refresh` et `POST /api/auth/logout` | renouvelle le jeton à partir du cookie `refreshToken`, ou efface les deux cookies |
+| `GET /api/auth/me` | le compte connecté et son rôle |
+| `GET /api/auth/users` et `PATCH /api/auth/users/<nom>/role` | les comptes, et le changement de rôle d'un autre compte, corps `{"role": "VETERINAIRE"}` |
 | `GET /api/alertes` | les alertes, de la plus récente à la plus ancienne. Filtres `enclos=<id>` (l'enclos et les animaux qui y vivent) et `statut=ACTIVE`, `OPEN`, `ACKNOWLEDGED` ou `RESOLVED` (`ACTIVE` regroupe les deux premiers) |
-| `GET /api/alertes/flux` | le flux en direct des alertes, un événement `alerte` avec l'identifiant et le statut à chaque ouverture, prise en charge ou fermeture. À essayer avec `curl -N http://localhost/api/alertes/flux` |
+| `GET /api/alertes/flux` | le flux en direct des alertes, un événement `alerte` avec l'identifiant et le statut à chaque ouverture, prise en charge ou fermeture. À essayer avec `curl -N -b direction.txt http://localhost/api/alertes/flux` |
 | `GET /api/surveillance/telemetrie` | le dernier battement de la télémétrie reçu par le backend et si une alerte « télémétrie muette » est ouverte |
 | `GET /api/series` et `GET /api/series/derniere` | l'historique et les dernières mesures d'un sujet, relayés depuis la télémétrie avec les mêmes paramètres, par exemple `?type=animal&id=nayla&grandeur=weight&depuis=...&jusqua=...&pas=jour` |
 | `POST /api/alertes/<id>/prise-en-charge` | prend en charge une alerte ouverte, corps `{"by": "camille"}` |
@@ -184,16 +221,16 @@ Par exemple, pour signaler une observation au vétérinaire puis la retrouver da
 Nayla :
 
 ```bash
-curl -X POST http://localhost/api/soins/observations \
+curl -b camille.txt -X POST http://localhost/api/soins/observations \
   -H "Content-Type: application/json" \
   -d '{"animalId": "nayla", "author": "camille", "text": "Nayla boite et a peu mangé", "flagged": true}'
-curl http://localhost/api/dossier-medical/animaux/nayla
+curl -b veto.txt http://localhost/api/dossier-medical/animaux/nayla
 ```
 
 Pour prendre en charge la dernière alerte active :
 
 ```bash
-curl "http://localhost/api/alertes?statut=ACTIVE"
-curl -X POST http://localhost/api/alertes/<id>/prise-en-charge \
+curl -b camille.txt "http://localhost/api/alertes?statut=ACTIVE"
+curl -b camille.txt -X POST http://localhost/api/alertes/<id>/prise-en-charge \
   -H "Content-Type: application/json" -d '{"by": "camille"}'
 ```

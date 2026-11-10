@@ -138,7 +138,7 @@ Ce qui compte pour elle : l'état d'ensemble, pas chaque mesure une par une.
 | Télémétrie | support | Télémétrie | microservice à part |
 | Registre | support | Registre | module du backend |
 | Pilotage | support | les trois espaces du front | front, qui assemble les API |
-| Identité et accès | générique | Authentification | pas développée |
+| Identité et accès | générique | Authentification | module du backend, en couches simples |
 | Notifications | générique | flux en direct des alertes | module Surveillance |
 
 Les deux sous-domaines cœur sont notre valeur ajoutée. Des logiciels de dossier médical pour les
@@ -163,6 +163,7 @@ flowchart LR
     telemetrie["Télémétrie"]
   end
   subgraph backend["Backend"]
+    auth["Authentification"]
     registre["Registre"]
     surveillance["Surveillance"]
     soins["Soins quotidiens"]
@@ -177,6 +178,7 @@ flowchart LR
   registre -->|"l'animal existe ?"| soins
   registre -->|"l'animal existe ?"| medical
   soins -->|"ObservationFlagged"| medical
+  auth -->|"affecte le soigneur"| registre
   registre & surveillance & soins & medical --> front
   telemetrie -->|"séries, relayées par le backend"| front
 ```
@@ -187,6 +189,7 @@ flowchart LR
 | Registre → Télémétrie | client et fournisseur, par contrat publié | message vérifié contre `association-capteur.schema.json` |
 | Télémétrie → Surveillance | langage publié | messages vérifiés contre les schémas du dossier `contrats` |
 | Registre → Surveillance, Soins, Dossier | client et fournisseur, dans le processus | un service exposé par le Registre, jamais ses tables |
+| Authentification → Registre | client et fournisseur, dans le processus | le service d'affectation du Registre, l'Authentification ne connaît ni enclos ni animaux |
 | Soins → Dossier médical | événement du domaine | l'événement porte tout le contenu, le dossier ne lit pas les tables des soins |
 | Modules → front | lecture par les API | le front ne parle qu'au backend |
 

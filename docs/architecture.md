@@ -57,7 +57,7 @@ flowchart LR
 |---|---|
 | Traefik | seule entrée web, `/api` vers le backend et `/` vers le front |
 | Front | trois espaces, un par persona, mis à jour en direct |
-| Backend | règles d'alerte, registre, soins, dossiers médicaux, flux des alertes, relais des séries |
+| Backend | comptes et rôles, règles d'alerte, registre, soins, dossiers médicaux, flux des alertes, relais des séries |
 | Télémétrie | traduit les messages des capteurs, les vérifie, les enregistre et les republie propres |
 | EMQX | transporte les messages des capteurs et les événements entre télémétrie et backend |
 | TimescaleDB | les mesures dans le temps, à la télémétrie |
@@ -168,7 +168,7 @@ masquerait justement le silence qu'on cherche à voir ([ADR 0008](adr/0008-batte
 | Base | Contenu | Propriétaire |
 |---|---|---|
 | TimescaleDB | mesures, outbox, messages rejetés, agrégats par heure et par jour | télémétrie |
-| PostgreSQL | un schéma par module : `registry`, `monitoring`, `care`, `medical` | backend |
+| PostgreSQL | un schéma par module : `registry`, `monitoring`, `care`, `medical`, et les comptes dans le schéma par défaut | backend |
 
 Les deux bases n'ont pas le même profil et une panne de l'une n'arrête pas l'autre
 ([ADR 0006](adr/0006-deux-bases-timescaledb-et-postgresql.md)). Les schémas évoluent par
@@ -190,6 +190,7 @@ flowchart LR
   tele(["Télémétrie"])
   traefik(["Traefik"])
   subgraph backend["Backend"]
+    auth["Comptes et rôles<br/>en couches"]
     ecoute["Écoute MQTT"]
     api["Contrôleurs REST"]
     surveillance["Surveillance<br/>hexagonal"]
@@ -205,6 +206,8 @@ flowchart LR
   soins -->|"l'animal existe ?"| registre
   medical -->|"l'animal existe ?"| registre
   registre -.->|"associations retenues"| emqx
+  traefik --> auth
+  auth -->|"affecte le soigneur"| registre
   traefik --> api
   traefik --> flux
   surveillance -.->|"AlertChanged"| flux
@@ -216,6 +219,14 @@ flowchart LR
 Les flèches pleines sont des appels, les pointillés des événements. Un module pose ses questions au
 service qu'un autre expose, et annonce ses faits par un événement, sans savoir qui écoute. Il ne lit
 jamais les tables d'un autre. Un test ArchUnit vérifie ces règles à chaque build.
+
+**Les comptes** sont gardés par le module `auth`, avec Spring Security. À la connexion, le backend
+pose deux cookies `httpOnly` : un jeton JWT signé valable 15 minutes et un jeton de renouvellement
+valable une semaine, gardé en base. Un filtre lit le jeton à chaque requête, et chaque groupe de
+routes est réservé à des rôles : la direction n'ouvre pas un dossier médical, un soigneur non plus.
+Le jeton voyage dans un cookie plutôt que dans un en-tête parce que le flux des alertes passe par
+`EventSource`, qui ne sait pas ajouter d'en-tête. On n'a pas pris de serveur d'identité comme
+Keycloak, un service de plus pour trois rôles.
 
 **La surveillance** compare chaque mesure à la plage normale de son sujet. Une plage a un minimum,
 un maximum, une tolérance et une durée minimale. La tolérance évite les alertes en rafale : une
@@ -236,17 +247,19 @@ abandonné avec une erreur dans les logs (risque 10 de la [FMEA](risques.md)).
 
 ## Le front
 
-Une seule application Angular, servie par nginx. Chaque écran assemble lui-même les routes des
-modules dont il a besoin ([ADR 0011](adr/0011-vues-assemblees-et-series-relayees.md)).
+Une seule application Angular, servie par nginx. On s'y connecte avec un compte, dont le rôle ouvre
+l'espace qui lui correspond, et un garde de route renvoie vers la connexion sinon. Chaque écran
+assemble lui-même les routes des modules dont il a besoin ([ADR 0011](adr/0011-vues-assemblees-et-series-relayees.md)).
 
 | Espace | Ce qu'on y voit |
 |---|---|
-| Soigneur | les alertes de ses enclos à prendre en charge, ses enclos avec leurs mesures sur leur plage (eau, air, humidité, porte), ses animaux, la saisie d'une observation ou d'un repas |
-| Vétérinaire | les dossiers, puis pour un animal ses alertes, son poids sur 30 jours, sa température sur 24 heures, son journal, ses traitements et ses seuils |
-| Direction | les enclos et leur occupation, les alertes ouvertes, l'équipe, où sont les animaux d'après leur balise et leur collier, l'état de chaque capteur |
+| Soigneur | les alertes de ses enclos à prendre en charge, ses enclos avec leurs mesures sur leur plage et l'heure du relevé (eau, air, humidité, porte), ses animaux, la saisie d'une observation ou d'un repas |
+| Vétérinaire | les dossiers, puis pour un animal ses alertes, son poids sur 7 à 90 jours en courbe ou en tableau, sa température sur 24 heures, son journal, ses traitements et ses seuils |
+| Direction | les enclos et leur occupation, les alertes ouvertes, l'équipe et ses comptes, où sont les animaux d'après leur balise et leur collier, l'état de chaque capteur |
 
 Les écrans écoutent le flux `/api/alertes/flux` et relisent les alertes à chaque changement
-([ADR 0010](adr/0010-flux-sse-plutot-que-websocket.md)). Hulotte, la chouette du bandeau, veille,
+([ADR 0010](adr/0010-flux-sse-plutot-que-websocket.md)). Les écrans soigneur et vétérinaire
+relisent en plus alertes et mesures toutes les 5 secondes. Hulotte, la chouette du bandeau, veille,
 s'inquiète quand une alerte attend quelqu'un, et s'endort quand la télémétrie se tait.
 
 ## Deux flux en détail
@@ -300,6 +313,7 @@ Pendant l'arrêt, EMQX garde les messages des capteurs, qui sont traités à la 
 | Télémétrie | NestJS, TypeScript | un service d'entrées et de sorties, où Node est à l'aise |
 | Broker | EMQX | MQTT est fait pour les capteurs, EMQX gère sessions persistantes, messages retenus, comptes et droits ([ADR 0002](adr/0002-un-seul-broker-emqx.md)) |
 | Bases | TimescaleDB et PostgreSQL | séries temporelles d'un côté, métier de l'autre, et le même SQL partout |
+| Authentification | Spring Security, JWT | des rôles vérifiés par l'API elle-même, sans service de plus à faire tourner |
 | Gateway | Traefik | une seule entrée web, configurée depuis docker compose |
 | Contrats | JSON Schema et AsyncAPI | le format des messages écrit une fois, vérifié des deux côtés |
 | Tests | JUnit, ArchUnit, Jest, GitHub Actions | tests, règles d'architecture et build des trois applications à chaque push |
