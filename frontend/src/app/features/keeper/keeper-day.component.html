@@ -1,0 +1,131 @@
+<app-header-band spaceId="soigneur" [owl]="owl()">
+  <div class="heros">
+    <div class="texte">
+      <div class="surtitre">{{ today }}</div>
+      <h1 class="display">Bonjour {{ user.name }} !</h1>
+      <p>{{ loaded() ? summary() : 'On regarde ce qui se passe dans tes enclos.' }}</p>
+    </div>
+    <div class="tuile-nuit"><div class="n">{{ myAlerts().length }}</div><div class="l">{{ myAlerts().length > 1 ? 'alertes à traiter' : 'alerte à traiter' }}</div></div>
+    <div class="tuile-nuit"><div class="n">{{ myAnimals().length }}</div><div class="l">animaux à suivre</div></div>
+    <div class="hulotte">
+      <app-owl [state]="owl()" [size]="52" />
+      <div><b>{{ owlText().title }}</b><span>{{ owlText().text }}</span></div>
+    </div>
+  </div>
+</app-header-band>
+
+@if (unreachable()) {
+  <div class="page"><p class="message message-erreur">Le serveur ne répond pas. Vérifie que le backend tourne, puis recharge la page.</p></div>
+} @else {
+  <div class="page">
+    <div class="colonne">
+      <div class="entete"><h2 class="titre-page">À traiter maintenant</h2></div>
+      <div class="pile">
+        @for (alert of myAlerts(); track alert.id) {
+          <app-alert-card [alert]="alert" [names]="names()" [busy]="busy() === alert.id" (acknowledge)="acknowledge($event)" (resolve)="resolve($event)" />
+        } @empty {
+          <div class="carte calme">
+            <app-owl state="veille" [size]="56" />
+            <div><b>Rien à traiter</b><p class="discret">Aucune alerte ouverte dans tes enclos. Hulotte garde l'œil ouvert pour toi.</p></div>
+          </div>
+        }
+      </div>
+
+      <div class="entete"><h2 class="titre-page">Mes enclos</h2></div>
+      <div class="enclos">
+        @for (card of cards(); track card.enclosure.id) {
+          <article class="carte">
+            <div>
+              <div class="ligne"><h3 class="titre-section">{{ card.enclosure.name }}</h3><span class="espace"></span><app-status-badge [tone]="card.tone" /></div>
+              <span class="petit discret">{{ card.meta }}</span>
+            </div>
+            @if (card.readings.length) {
+              <div class="mesures">
+                @for (r of card.readings; track r.label) {
+                  @if (r.word) {
+                    <div class="mot" [style.color]="r.tone === 'normal' ? null : 'var(--statut-' + r.tone + ')'">
+                      <div class="ligne petit fort"><app-icon [name]="r.icon" [size]="18" /><span class="discret">{{ r.label }}</span></div>
+                      <div class="valeur">{{ r.word }}</div>
+                    </div>
+                  } @else {
+                    <app-range-gauge [label]="r.label" [icon]="r.icon" [value]="r.value" [unit]="r.unit" [min]="r.min" [max]="r.max" [tone]="r.tone" />
+                  }
+                }
+              </div>
+            }
+            @for (row of card.animals; track row.animal.id) {
+              <div class="ligne">
+                <app-avatar [name]="row.animal.name" />
+                <div><b>{{ row.animal.name }}</b><div class="petit discret">{{ row.animal.species }}</div></div>
+                <span class="espace"></span>
+                @if (row.weight) { <b>{{ row.weight }}</b> }
+              </div>
+            } @empty {
+              <p class="vide">Aucun animal dans cet enclos pour le moment.</p>
+            }
+          </article>
+        } @empty {
+          @if (loaded()) { <p class="vide">Aucun enclos ne t'est confié dans le registre.</p> }
+        }
+      </div>
+    </div>
+
+    <aside class="colonne-droite">
+      <form class="carte" (submit)="$event.preventDefault(); saveObservation()">
+        <h3 class="titre-section">Noter une observation</h3>
+        <div class="groupe">
+          <span class="libelle">Pour qui ?</span>
+          <div class="choix">
+            @for (animal of myAnimals(); track animal.id) {
+              <button type="button" [class.actif]="observedAnimal() === animal.id" (click)="observedAnimal.set(animal.id)">{{ animal.name }}</button>
+            }
+          </div>
+        </div>
+        <label class="champ">
+          <span class="libelle">Ce que tu as vu</span>
+          <textarea [value]="observationText()" (input)="observationText.set($any($event.target).value)" placeholder="Elle boite un peu de la patte avant gauche…"></textarea>
+        </label>
+        <label class="prevenir">
+          <div><b>Prévenir le vétérinaire</b><div class="petit">L'observation rejoindra son dossier médical.</div></div>
+          <input type="checkbox" class="interrupteur" [checked]="flagged()" (change)="flagged.set($any($event.target).checked)" />
+        </label>
+        @if (observationMessage(); as m) { <p class="message" [class.message-ok]="m.ok" [class.message-erreur]="!m.ok">{{ m.text }}</p> }
+        <button class="btn btn-principal" type="submit" [disabled]="!observedAnimal() || !observationText().trim()">Enregistrer <app-icon name="chevron" [size]="16" /></button>
+      </form>
+
+      <form class="carte" (submit)="$event.preventDefault(); saveMeal()">
+        <div class="ligne"><h3 class="titre-section">Un repas</h3><span class="espace"></span><app-icon name="repas" class="discret" /></div>
+        <div class="choix">
+          @for (animal of myAnimals(); track animal.id) {
+            <button type="button" [class.actif]="mealAnimal() === animal.id" (click)="mealAnimal.set(animal.id)">{{ animal.name }}</button>
+          }
+        </div>
+        <div class="champs">
+          <label class="champ"><span class="libelle">Aliment</span><input [value]="food()" (input)="food.set($any($event.target).value)" placeholder="Poisson blanc" /></label>
+          <label class="champ quantite"><span class="libelle">Grammes</span><input type="number" min="1" [value]="grams() ?? ''" (input)="grams.set($any($event.target).valueAsNumber || null)" placeholder="300" /></label>
+        </div>
+        <div class="groupe">
+          <span class="libelle">Mangé ?</span>
+          <div class="choix">
+            @for (choice of eatenChoices; track choice.value) {
+              <button type="button" [class.actif]="eaten() === choice.value" (click)="eaten.set(choice.value)">{{ choice.label }}</button>
+            }
+          </div>
+        </div>
+        @if (mealMessage(); as m) { <p class="message" [class.message-ok]="m.ok" [class.message-erreur]="!m.ok">{{ m.text }}</p> }
+        <button class="btn btn-secondaire" type="submit" [disabled]="!mealAnimal() || !food().trim() || !grams()">Enregistrer le repas <app-icon name="chevron" [size]="16" /></button>
+      </form>
+
+      @if (entries(); as list) {
+        <section class="carte">
+          <h3 class="titre-section">Mes saisies du jour</h3>
+          @for (entry of list; track entry.at + entry.title) {
+            <div class="saisie"><b class="heure">{{ clock(entry.at) }}</b><div><b>{{ entry.title }}</b><div class="petit discret">{{ entry.text }}</div></div></div>
+          } @empty {
+            <p class="vide">Rien de saisi aujourd'hui pour l'instant.</p>
+          }
+        </section>
+      }
+    </aside>
+  </div>
+}

@@ -1,0 +1,93 @@
+.pile {
+  flex-direction: column;
+  gap: 40px;
+}
+
+.haut {
+  display: flex;
+  gap: 32px;
+  align-items: flex-start;
+  width: 100%;
+}
+
+.grille {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.tuile {
+  padding: 20px;
+  gap: 14px;
+}
+
+.occupation {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--fond-brume);
+  overflow: hidden;
+}
+
+.occupation i {
+  display: block;
+  height: 100%;
+  background: var(--donnee-canard);
+  border-radius: 4px;
+}
+
+.capteurs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.capteurs .ligne {
+  gap: 6px;
+}
+
+.alertes {
+  gap: 4px;
+}
+
+.alerte {
+  padding: 12px 0;
+}
+
+.capteurs-carte {
+  width: 100%;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th {
+  text-align: left;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--encre-secondaire);
+  padding: 10px 16px;
+  background: var(--fond-page);
+}
+
+th:first-child {
+  border-radius: 12px 0 0 12px;
+}
+
+th:last-child {
+  border-radius: 0 12px 12px 0;
+}
+
+td {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--trait-doux);
+}
+
+td.id {
+  font-weight: 800;
+  color: var(--action-violet);
+}

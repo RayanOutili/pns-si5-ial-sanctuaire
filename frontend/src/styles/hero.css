@@ -1,0 +1,97 @@
+/* le contenu du bandeau commun aux trois espaces */
+.heros {
+  display: flex;
+  gap: 24px;
+  align-items: flex-end;
+}
+
+.heros .texte {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.heros p {
+  color: var(--nuit-texte);
+  max-width: 540px;
+}
+
+.surtitre {
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent-or);
+}
+
+.tuile-nuit {
+  background: var(--nuit-moyenne);
+  border-radius: 20px;
+  padding: 14px 20px 16px;
+  min-width: 160px;
+}
+
+.tuile-nuit .n {
+  font-size: 40px;
+  line-height: 44px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--accent-or);
+}
+
+.tuile-nuit .n small {
+  font-size: 15px;
+  color: var(--nuit-texte);
+  font-weight: 700;
+  letter-spacing: 0;
+  margin-left: 4px;
+}
+
+.tuile-nuit .l {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--nuit-texte);
+}
+
+.hulotte {
+  background: var(--nuit-moyenne);
+  border-radius: 20px;
+  padding: 12px 20px 12px 12px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 280px;
+}
+
+.hulotte b {
+  display: block;
+}
+
+.hulotte span {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--nuit-texte);
+}
+
+.entete {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.tuile-icone {
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.t-critique { background: var(--statut-critique-clair); color: var(--statut-critique); }
+.t-attention { background: var(--statut-attention-clair); color: var(--statut-attention); }
+.t-en-cours { background: var(--statut-en-cours-clair); color: var(--statut-en-cours); }
+.t-muet { background: var(--statut-muet-clair); color: var(--statut-muet); }
+.t-normal { background: var(--statut-normal-clair); color: var(--statut-normal); }

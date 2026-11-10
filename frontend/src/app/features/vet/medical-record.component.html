@@ -1,0 +1,146 @@
+<app-header-band spaceId="veterinaire" [owl]="owl()">
+  @if (animal(); as a) {
+    <div class="heros identite">
+      <app-avatar [name]="a.name" [size]="104" />
+      <div class="texte">
+        <div class="surtitre">Dossier médical</div>
+        <h1 class="display">{{ a.name }}</h1>
+        <p>{{ identity() }}</p>
+        <div class="ligne badges">
+          @if (record()?.activeTreatments?.length) { <app-status-badge tone="en-cours" label="Sous traitement" /> }
+          @for (alert of myAlerts(); track alert.id) { <app-status-badge [tone]="tone(alert)" /> }
+        </div>
+      </div>
+      @if (lastWeight() !== null) {
+        <div class="tuile-nuit"><div class="n">{{ lastWeight()!.toLocaleString('fr-FR') }}<small>kg</small></div><div class="l">dernier poids moyen du jour</div></div>
+      }
+      <div class="actions">
+        <button class="btn btn-principal" (click)="open('consultation')">Nouvelle consultation <app-icon name="chevron" [size]="16" /></button>
+        <button class="btn btn-secondaire" (click)="open('traitement')">Prescrire un traitement <app-icon name="chevron" [size]="16" /></button>
+      </div>
+    </div>
+  } @else if (notFound()) {
+    <div class="heros"><div class="texte"><div class="surtitre">Dossier médical</div><h1 class="display">Animal introuvable</h1><p>Cet animal n'existe pas dans le registre du refuge.</p></div></div>
+  }
+</app-header-band>
+
+<div class="page">
+  <div class="colonne">
+    <a class="btn btn-lien retour" routerLink="/veterinaire"><app-icon name="chevron" [size]="16" class="gauche" /> Tous les dossiers</a>
+
+    @if (message(); as m) { <p class="message" [class.message-ok]="m.ok" [class.message-erreur]="!m.ok">{{ m.text }}</p> }
+
+    @for (alert of myAlerts(); track alert.id) {
+      <app-alert-card [alert]="alert" [names]="names()" (acknowledge)="acknowledge($event)" (resolve)="resolve($event)" />
+    }
+
+    <section class="carte">
+      <div class="ligne haut">
+        <div>
+          <h3 class="titre-section">Son poids sur 30 jours</h3>
+          @if (weightRange(); as r) { <p class="discret">Sa plage normale va de {{ r.min.toLocaleString('fr-FR') }} à {{ r.max.toLocaleString('fr-FR') }} kg.</p> }
+        </div>
+      </div>
+      @if (weights(); as points) {
+        @if (points.length) {
+          <app-weight-chart [points]="points" [min]="weightRange()?.min ?? null" [max]="weightRange()?.max ?? null" />
+        } @else {
+          <p class="vide">Aucune pesée sur les 30 derniers jours.</p>
+        }
+      } @else if (weights() === null) {
+        <p class="vide">L'historique des pesées n'est pas encore relayé par le backend.</p>
+      }
+    </section>
+
+    <section class="carte journal">
+      <h3 class="titre-section">Journal du dossier</h3>
+      @if (record(); as r) {
+        @for (row of journal(); track row.entry.id) {
+          <div class="entree">
+            <div class="date"><b>{{ day(row.entry.at) }}</b><div class="petit discret">{{ clock(row.entry.at) }}</div></div>
+            <div class="tuile-icone" [class]="'t-' + row.tone"><app-icon [name]="row.icon" [size]="20" /></div>
+            <div class="texte-entree"><b>{{ row.title }}</b><p class="discret">{{ row.entry.summary }}</p><span class="petit discret">{{ person(row.entry.by) }}</span></div>
+          </div>
+        } @empty {
+          <p class="vide">Le dossier est encore vide. La première consultation ouvrira son journal.</p>
+        }
+      } @else if (record() === null) {
+        <p class="vide">Le dossier médical n'est pas encore disponible sur ce serveur.</p>
+      }
+    </section>
+  </div>
+
+  <aside class="colonne-droite">
+    @if (form() === 'consultation') {
+      <form class="carte" (submit)="$event.preventDefault(); saveConsultation()">
+        <h3 class="titre-section">Nouvelle consultation</h3>
+        <label class="champ"><span class="libelle">Diagnostic</span><input [value]="diagnosis()" (input)="diagnosis.set($any($event.target).value)" placeholder="Boiterie de l'antérieur gauche" /></label>
+        <label class="champ"><span class="libelle">Notes</span><textarea [value]="notes()" (input)="notes.set($any($event.target).value)" placeholder="Repos et surveillance du poids"></textarea></label>
+        <div class="ligne"><button class="btn btn-principal" type="submit" [disabled]="!diagnosis().trim()">Ajouter au dossier <app-icon name="chevron" [size]="16" /></button><button class="btn btn-lien" type="button" (click)="open(null)">Annuler</button></div>
+      </form>
+    }
+    @if (form() === 'traitement') {
+      <form class="carte" (submit)="$event.preventDefault(); saveTreatment()">
+        <h3 class="titre-section">Prescrire un traitement</h3>
+        <label class="champ"><span class="libelle">Médicament</span><input [value]="treatmentName()" (input)="treatmentName.set($any($event.target).value)" placeholder="Anti-inflammatoire" /></label>
+        <label class="champ"><span class="libelle">Posologie</span><input [value]="dosage()" (input)="dosage.set($any($event.target).value)" placeholder="Un comprimé par jour" /></label>
+        <label class="champ"><span class="libelle">Fin prévue</span><input type="date" [value]="plannedEnd()" (input)="plannedEnd.set($any($event.target).value)" /></label>
+        <div class="ligne"><button class="btn btn-principal" type="submit" [disabled]="!treatmentName().trim() || !dosage().trim() || !plannedEnd()">Commencer aujourd'hui <app-icon name="chevron" [size]="16" /></button><button class="btn btn-lien" type="button" (click)="open(null)">Annuler</button></div>
+      </form>
+    }
+
+    @if (record()?.flaggedObservations?.length) {
+      <section class="carte signalement">
+        <h3 class="titre-section">Signalé par les soigneurs</h3>
+        @for (o of record()!.flaggedObservations.slice(-2).reverse(); track o.observationId) {
+          <div>
+            <p class="main">« {{ o.text }} »</p>
+            <span class="petit">{{ person(o.author) }}, le {{ day(o.observedAt) }} à {{ clock(o.observedAt) }}</span>
+          </div>
+        }
+      </section>
+    }
+
+    @if (record(); as r) {
+      <section class="carte">
+        <h3 class="titre-section">Traitements en cours</h3>
+        @for (t of r.activeTreatments; track t.id) {
+          <div class="traitement">
+            <b class="titre-carte">{{ t.name }}</b>
+            <p class="discret">{{ t.dosage }}, prescrit par {{ person(t.prescribedBy) }}.</p>
+            <div class="avancement"><i [style.width.%]="progress(t).percent"></i></div>
+            <span class="petit discret">Jour {{ progress(t).day }} sur {{ progress(t).total }}, jusqu'au {{ day(t.plannedEndDate) }}</span>
+            <button class="btn btn-lien" (click)="closeTreatment(t)">Clôturer le traitement <app-icon name="chevron" [size]="16" /></button>
+          </div>
+        } @empty {
+          <p class="vide">Aucun traitement en cours.</p>
+        }
+      </section>
+    }
+
+    <section class="carte">
+      <h3 class="titre-section">Ses seuils de surveillance</h3>
+      @if (form() === 'seuils') {
+        <form class="seuils" (submit)="$event.preventDefault(); saveRange()">
+          <div class="champs">
+            <label class="champ"><span class="libelle">Minimum</span><input type="number" step="0.1" [value]="rangeMin() ?? ''" (input)="rangeMin.set($any($event.target).valueAsNumber)" /></label>
+            <label class="champ"><span class="libelle">Maximum</span><input type="number" step="0.1" [value]="rangeMax() ?? ''" (input)="rangeMax.set($any($event.target).valueAsNumber)" /></label>
+            <label class="champ"><span class="libelle">Tolérance</span><input type="number" step="0.1" min="0" [value]="rangeTolerance() ?? ''" (input)="rangeTolerance.set($any($event.target).valueAsNumber)" /></label>
+          </div>
+          <div class="ligne"><button class="btn btn-principal" type="submit">Enregistrer <app-icon name="chevron" [size]="16" /></button><button class="btn btn-lien" type="button" (click)="open(null)">Annuler</button></div>
+        </form>
+      } @else if (weightRange()) {
+        <div class="valeurs">
+          <div><span class="libelle">Minimum</span><b>{{ weightRange()!.min.toLocaleString('fr-FR') }} kg</b></div>
+          <div><span class="libelle">Maximum</span><b>{{ weightRange()!.max.toLocaleString('fr-FR') }} kg</b></div>
+          <div><span class="libelle">Tolérance</span><b>{{ weightRange()!.tolerance.toLocaleString('fr-FR') }} kg</b></div>
+        </div>
+        <p class="petit discret">Une alerte part quand son poids sort de cette plage{{ weightRange()!.minDurationSeconds ? ' pendant plus de ' + weightRange()!.minDurationSeconds / 60 + ' min' : ', sans attendre' }}.</p>
+        <button class="btn btn-lien" (click)="open('seuils')">Modifier les seuils <app-icon name="chevron" [size]="16" /></button>
+      } @else {
+        <p class="vide">Aucune plage de poids n'est réglée pour cet animal.</p>
+        <button class="btn btn-lien" (click)="open('seuils')">Régler son poids normal <app-icon name="chevron" [size]="16" /></button>
+      }
+    </section>
+  </aside>
+</div>

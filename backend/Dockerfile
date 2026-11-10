@@ -6,9 +6,9 @@ FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /app/backend
 COPY backend/pom.xml ./
 RUN mvn -q dependency:go-offline
-COPY contrats /app/contrats
+COPY contrats /app/backend/src/main/resources/contrats
 COPY backend/src ./src
-RUN mvn -q package -DskipTests
+RUN mvn -q package -DskipTests -Dcontracts.dir=src/main/resources/contrats
 
 # Image finale : seulement le JRE et le jar
 FROM eclipse-temurin:21-jre
