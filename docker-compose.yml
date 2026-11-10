@@ -62,7 +62,7 @@ services:
       POSTGRES_PASSWORD: ${BACKEND_DB_PASSWORD:-backend}
     ports:
       # joignable seulement depuis la machine pour le développement
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:15432:5432"
     volumes:
       - backend-data:/var/lib/postgresql/data
     healthcheck:
@@ -132,6 +132,9 @@ services:
       MQTT_URL: tcp://emqx:1883
       MQTT_USERNAME: ${MQTT_BACKEND_USER:-backend}
       MQTT_PASSWORD: ${MQTT_BACKEND_PASSWORD:-backend-demo}
+      JWT_SECRET: ${JWT_SECRET:-sanctuary-development-jwt-secret-change-me-2026}
+      JWT_ACCESS_EXPIRATION: ${JWT_ACCESS_EXPIRATION:-900000}
+      JWT_REFRESH_EXPIRATION: ${JWT_REFRESH_EXPIRATION:-604800000}
       TELEMETRY_URL: http://telemetry:3000
     depends_on:
       backend-db:

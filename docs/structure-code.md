@@ -155,18 +155,17 @@ sans démarrer Spring ni base.
 
 Les soins quotidiens et le dossier médical suivent le même découpage : leur domaine ne dépend
 ni de Spring ni de JPA et se teste sans les démarrer. Les contextes support et génériques
-restent plus simples. L'authentification n'existe pas encore. Ces règles ne restent pas qu'écrites,
-`ArchitectureTest` les vérifie avec ArchUnit à chaque build.
+restent plus simples. Ces règles ne restent pas qu'écrites, `ArchitectureTest` les vérifie avec
+ArchUnit à chaque build.
 
 Chaque module a son propre schéma dans la base du backend : `registry`, `monitoring`, `care` et
-`medical`. Les
-migrations sont numérotées dans l'ordre et préfixées par le module concerné, par exemple
+`medical`. Les migrations sont numérotées dans l'ordre et préfixées par le module concerné, par exemple
 `V3__monitoring_schema.sql`.
 
 | Migrations | Contenu |
 |---|---|
 | `V1`, `V3`, `V5`, `V6`, `V8`, `V10`, `V12` à `V14`, `V17` à `V22` | les schémas. Registre : enclos et capteurs (V1), animaux (V6), affectations des animaux (V8) et des soigneurs (V10), fréquence attendue et date d'installation des capteurs (V17). Surveillance : plages normales et alertes (V3), type d'alerte (V5), tolérance et dépassements (V12), prise en charge (V13), messages illisibles (V14), activité des capteurs (V18), types d'alerte de silence (V19), valeur gardée dans les dépassements (V22). Soins quotidiens (V20) et dossier médical (V21) |
-| `V2`, `V4`, `V7`, `V9`, `V11`, `V15`, `V16`, `V23` | les données de démonstration : le bassin des loutres et la sonde t7 (V2), la plage de l'eau (V4), les loutres Nayla et Oscar (V7 et V9), la soigneuse (V11), la balance et le capteur de porte (V15), la plage de poids de Nayla (V16), la porte du bassin qui doit rester fermée, avec une alerte au-delà de 15 minutes (V23) |
+| `V2`, `V4`, `V7`, `V9`, `V11`, `V15`, `V16`, `V23` à `V26` | les données de démonstration : le bassin des loutres et la sonde t7 (V2), la plage de l'eau (V4), les loutres Nayla et Oscar (V7 et V9), la soigneuse (V11), la balance et le capteur de porte (V15), la plage de poids de Nayla (V16), la porte du bassin qui doit rester fermée (V23), la station climat (V24), la puce thermique de Nayla (V25), les balises et le collier GPS (V26), chacun avec ses plages |
 
 Un module ne lit jamais les tables d'un autre. Il appelle le service que l'autre expose, ou
 écoute ses événements. Par exemple, la surveillance, les soins et le dossier médical passent

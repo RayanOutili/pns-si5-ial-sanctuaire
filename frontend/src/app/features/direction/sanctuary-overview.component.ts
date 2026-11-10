@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { forkJoin, interval, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
@@ -25,7 +26,7 @@ const TONES: Tone[] = ['critique', 'muet', 'attention', 'en-cours', 'normal'];
 @Component({
   selector: 'app-sanctuary-overview',
   standalone: true,
-  imports: [AvatarComponent, HeaderBandComponent, IconComponent, OwlComponent, StatusBadgeComponent],
+  imports: [RouterLink, AvatarComponent, HeaderBandComponent, IconComponent, OwlComponent, StatusBadgeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './sanctuary-overview.component.html',
   styleUrl: './sanctuary-overview.component.css',
@@ -144,7 +145,6 @@ export class SanctuaryOverviewComponent {
         this.animals.set(data.animals);
         this.sensors.set(data.sensors);
         this.alerts.set(data.alerts);
-        this.loadLatest();
       },
       error: () => this.unreachable.set(true),
     });
