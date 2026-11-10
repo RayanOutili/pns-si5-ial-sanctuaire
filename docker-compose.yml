@@ -132,6 +132,7 @@ services:
       MQTT_URL: tcp://emqx:1883
       MQTT_USERNAME: ${MQTT_BACKEND_USER:-backend}
       MQTT_PASSWORD: ${MQTT_BACKEND_PASSWORD:-backend-demo}
+      TELEMETRY_URL: http://telemetry:3000
     depends_on:
       backend-db:
         condition: service_healthy

@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
-import { forkJoin, of } from 'rxjs';
+import { forkJoin, of, timer } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import { SanctuaryApi } from '../../core/api/sanctuary-api.service';
 import type { Alert, Animal, Eaten, Enclosure, LatestMeasurement, MonitoringProfile, Sensor } from '../../core/api/models';
@@ -44,6 +45,7 @@ const SEVERITY: Tone[] = ['critique', 'muet', 'attention', 'en-cours', 'normal']
 })
 export class KeeperDayComponent {
   private readonly api = inject(SanctuaryApi);
+  private readonly destroyRef = inject(DestroyRef);
   readonly user = SPACES.soigneur.user;
   readonly today = longDate();
 
@@ -114,6 +116,22 @@ export class KeeperDayComponent {
 
   constructor() {
     this.load();
+
+    // Rafraîchissement automatique des dernières mesures et des alertes toutes les 5 secondes
+    timer(5000, 5000)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        if (!this.unreachable() && this.loaded()) {
+          this.api.activeAlerts().pipe(catchError(() => of([]))).subscribe((alerts) => this.alerts.set(alerts));
+          const subjects = [
+            ...this.mine().map((e) => ['enclosure', e.id]),
+            ...this.myAnimals().map((a) => ['animal', a.id]),
+          ];
+          for (const [type, id] of subjects) {
+            this.api.latest(type, id).pipe(catchError(() => of([]))).subscribe((l) => this.latest.update((all) => ({ ...all, [`${type}:${id}`]: l })));
+          }
+        }
+      });
   }
 
   load(): void {

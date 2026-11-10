@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { forkJoin, of, timer } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { SanctuaryApi } from '../../core/api/sanctuary-api.service';
 import type { Alert, Animal, Enclosure, Sensor } from '../../core/api/models';
 import { SPACES } from '../../core/spaces';
@@ -22,6 +24,7 @@ import { StatusBadgeComponent } from '../../shared/status-badge.component';
 })
 export class AnimalRecordsComponent {
   private readonly api = inject(SanctuaryApi);
+  private readonly destroyRef = inject(DestroyRef);
   readonly user = SPACES.veterinaire.user;
   readonly today = longDate();
   readonly animals = signal<Animal[]>([]);
@@ -56,5 +59,14 @@ export class AnimalRecordsComponent {
       },
       error: () => this.unreachable.set(true),
     });
+
+    // Rafraîchissement automatique des alertes toutes les 5 secondes
+    timer(5000, 5000)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        if (!this.unreachable()) {
+          this.api.activeAlerts().pipe(catchError(() => of([]))).subscribe((alerts) => this.alerts.set(alerts));
+        }
+      });
   }
 }

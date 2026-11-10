@@ -37,15 +37,58 @@
     <section class="carte">
       <div class="ligne haut">
         <div>
-          <h3 class="titre-section">Son poids sur 30 jours</h3>
+          <h3 class="titre-section">
+            Son poids sur {{ days() }} jours
+            <span class="badge-direct"><span class="point-direct"></span> En direct</span>
+          </h3>
           @if (weightRange(); as r) { <p class="discret">Sa plage normale va de {{ r.min.toLocaleString('fr-FR') }} à {{ r.max.toLocaleString('fr-FR') }} kg.</p> }
+        </div>
+        <div class="espace"></div>
+        <div class="ligne controles-series">
+          <div class="choix">
+            <button type="button" [class.actif]="days() === 7" (click)="loadSeries(7)">7 j</button>
+            <button type="button" [class.actif]="days() === 14" (click)="loadSeries(14)">14 j</button>
+            <button type="button" [class.actif]="days() === 30" (click)="loadSeries(30)">30 j</button>
+            <button type="button" [class.actif]="days() === 90" (click)="loadSeries(90)">90 j</button>
+          </div>
+          <div class="choix">
+            <button type="button" [class.actif]="viewMode() === 'chart'" (click)="viewMode.set('chart')">Courbe</button>
+            <button type="button" [class.actif]="viewMode() === 'table'" (click)="viewMode.set('table')">Tableau</button>
+          </div>
         </div>
       </div>
       @if (weights(); as points) {
         @if (points.length) {
-          <app-weight-chart [points]="points" [min]="weightRange()?.min ?? null" [max]="weightRange()?.max ?? null" />
+          @if (viewMode() === 'chart') {
+            <app-weight-chart [points]="points" [min]="weightRange()?.min ?? null" [max]="weightRange()?.max ?? null" />
+          } @else {
+            <div class="table-mesures-wrapper">
+              <table class="table-mesures">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Poids moyen</th>
+                    <th>Min</th>
+                    <th>Max</th>
+                    <th>Relevés</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (p of points; track p.date) {
+                    <tr>
+                      <td><b>{{ day(p.date) }}</b></td>
+                      <td>{{ p.moyenne }} {{ p.unite }}</td>
+                      <td class="discret">{{ p.minimum }} {{ p.unite }}</td>
+                      <td class="discret">{{ p.maximum }} {{ p.unite }}</td>
+                      <td class="discret">{{ p.nombre }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
         } @else {
-          <p class="vide">Aucune pesée sur les 30 derniers jours.</p>
+          <p class="vide">Aucune pesée sur les {{ days() }} derniers jours.</p>
         }
       } @else if (weights() === null) {
         <p class="vide">L'historique des pesées n'est pas encore relayé par le backend.</p>

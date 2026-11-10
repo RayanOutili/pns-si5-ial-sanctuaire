@@ -17,6 +17,9 @@ mqtt:
   username: ${MQTT_USERNAME:}
   password: ${MQTT_PASSWORD:}
 
+telemetry:
+  url: ${TELEMETRY_URL:http://localhost:3000}
+
 # Santé exposée sur /api/sante, comme le ms télémétrie expose /sante
 management:
   endpoints:
