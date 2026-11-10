@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { SanctuaryApi } from '../../core/api/sanctuary-api.service';
+import { AuthService } from '../../core/auth/auth.service';
 import type { Alert, Animal, Enclosure, Sensor } from '../../core/api/models';
-import { SPACES } from '../../core/spaces';
 import { Names, longDate, owlMessage, owlState, plural, worstTone } from '../../core/wording';
 import { AvatarComponent } from '../../shared/avatar.component';
 import { HeaderBandComponent } from '../../shared/header-band.component';
@@ -22,7 +22,8 @@ import { StatusBadgeComponent } from '../../shared/status-badge.component';
 })
 export class AnimalRecordsComponent {
   private readonly api = inject(SanctuaryApi);
-  readonly user = SPACES.veterinaire.user;
+  private readonly auth = inject(AuthService);
+  get user() { return this.auth.user()!; }
   readonly today = longDate();
   readonly animals = signal<Animal[]>([]);
   private readonly enclosures = signal<Enclosure[]>([]);

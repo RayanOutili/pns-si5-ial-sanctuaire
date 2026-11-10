@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { SPACES, type SpaceId } from '../core/spaces';
+import { AuthService } from '../core/auth/auth.service';
+import type { Role } from '../core/auth/auth.types';
 import type { OwlState } from '../core/wording';
 import { AvatarComponent } from './avatar.component';
 import { IconComponent } from './icon.component';
@@ -30,7 +32,11 @@ import { OwlComponent } from './owl.component';
             }
           </div>
         </details>
-        <app-avatar [name]="space().user.name" [size]="38" [night]="true" />
+        @if (auth.user(); as user) {
+          <span class="user">{{ user.name }}</span>
+          <button class="logout" type="button" (click)="logout()">Déconnexion</button>
+          <app-avatar [name]="user.name" [size]="38" [night]="true" />
+        }
       </nav>
       <ng-content />
     </header>
@@ -53,12 +59,29 @@ import { OwlComponent } from './owl.component';
     .menu { position: absolute; right: 0; top: calc(100% + 8px); background: var(--fond-carte); color: var(--encre-principale); border-radius: 16px; box-shadow: var(--ombre-carte); padding: 8px; display: flex; flex-direction: column; min-width: 200px; z-index: 5; }
     .menu a { padding: 10px 14px; border-radius: 10px; font-weight: 700; }
     .menu a:hover { background: var(--action-violet-clair); color: var(--action-violet); }
+    .user { color: var(--nuit-texte); font-weight: 700; }
+    .logout { border: 0; background: none; color: var(--nuit-texte); cursor: pointer; font-weight: 700; }
     .vague { display: block; width: 100%; height: 44px; fill: var(--nuit-profonde); }
   `,
 })
 export class HeaderBandComponent {
+  readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
   readonly spaceId = input.required<SpaceId>();
   readonly owl = input<OwlState>('veille');
   readonly space = computed(() => SPACES[this.spaceId()]);
-  readonly others = computed(() => Object.values(SPACES).filter((s) => s.id !== this.spaceId()));
+  readonly others = computed(() => {
+    const role = this.auth.user()?.role;
+    return Object.values(SPACES).filter((s) => s.id !== this.spaceId() && roleForSpace(s.id) === role);
+  });
+
+  logout(): void {
+    this.auth.logout().subscribe(() => this.router.navigateByUrl('/login'));
+  }
+
+}
+
+function roleForSpace(space: SpaceId): Role {
+  const roles: Record<SpaceId, Role> = { soigneur: 'SOIGNEUR', veterinaire: 'VETERINAIRE', direction: 'DIRECTION' };
+  return roles[space];
 }

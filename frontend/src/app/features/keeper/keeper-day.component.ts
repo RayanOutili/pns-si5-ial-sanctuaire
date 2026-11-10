@@ -3,8 +3,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { forkJoin, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import { SanctuaryApi } from '../../core/api/sanctuary-api.service';
+import { AuthService } from '../../core/auth/auth.service';
 import type { Alert, Animal, Eaten, Enclosure, LatestMeasurement, MonitoringProfile, Sensor } from '../../core/api/models';
-import { SPACES } from '../../core/spaces';
 import {
   Names, alertTone, clock, enclosureType, longDate, owlMessage, owlState, plural, quantityIcon, quantityLabel, quantityUnit, worstTone,
   type IconName, type Tone,
@@ -44,7 +44,8 @@ const SEVERITY: Tone[] = ['critique', 'muet', 'attention', 'en-cours', 'normal']
 })
 export class KeeperDayComponent {
   private readonly api = inject(SanctuaryApi);
-  readonly user = SPACES.soigneur.user;
+  private readonly auth = inject(AuthService);
+  get user() { return this.auth.user()!; }
   readonly today = longDate();
 
   private readonly enclosures = signal<Enclosure[]>([]);

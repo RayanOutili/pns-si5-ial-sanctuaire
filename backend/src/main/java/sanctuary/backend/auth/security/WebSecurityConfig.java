@@ -14,15 +14,11 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
-import sanctuary.backend.auth.service.CustomUserDetailsService;
-
 import java.util.List;
 
 @Configuration
 public class WebSecurityConfig {
 
-    @Autowired
-    CustomUserDetailsService userDetailsService;
     @Autowired
     private AuthEntryPointJwt unauthorizedHandler;
 
@@ -45,7 +41,7 @@ public class WebSecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(List.of("http://localhost:4200"));
-        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Content-Type", "X-XSRF-TOKEN"));
         configuration.setAllowCredentials(true);
 
@@ -62,19 +58,18 @@ public class WebSecurityConfig {
                         handling.authenticationEntryPoint(unauthorizedHandler))
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(authorizeRequests ->
-                        authorizeRequests
-                        .requestMatchers(
-                                "/api/auth/register",
-                                "/api/auth/login",
-                                "/api/auth/refresh",
-                                "/api/auth/logout",
-                                "/api/test/all").permitAll()//routes publiques
-                        .requestMatchers("/api/auth/users/**").hasRole("DIRECTION")
-                                .requestMatchers("/api/surveillance/profils/**").hasRole("VETERINAIRE")
-                                .requestMatchers("/api/registre/**").hasRole("DIRECTION")
-                                .anyRequest().authenticated()
-                );
+                .authorizeHttpRequests(authorizeRequests -> {
+                    for (SecurityRoute route : SecurityRoute.values()) {
+                        var matcher = authorizeRequests.requestMatchers(
+                                route.patterns().toArray(String[]::new));
+                        if (route.isPublic()) {
+                            matcher.permitAll();
+                        } else {
+                            matcher.hasAnyRole(route.roles().stream().map(Enum::name).toArray(String[]::new));
+                        }
+                    }
+                    authorizeRequests.anyRequest().authenticated();
+                });
         http.addFilterBefore(authenticationJwtFilter(), UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }

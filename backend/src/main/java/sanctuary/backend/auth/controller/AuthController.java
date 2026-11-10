@@ -16,12 +16,17 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.GetMapping;
 import sanctuary.backend.auth.model.User;
 import sanctuary.backend.auth.model.RefreshToken;
+import sanctuary.backend.auth.model.Role;
 import sanctuary.backend.auth.repository.RefreshTokenRepository;
 import sanctuary.backend.auth.repository.UserRepository;
 import sanctuary.backend.auth.security.JwtUtil;
 import sanctuary.backend.auth.service.RefreshTokenService;
+import sanctuary.backend.registry.application.AssignKeeper;
+
+import java.time.LocalDate;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -41,6 +46,8 @@ class AuthController {
 
     @Autowired
     JwtUtil jwtUtils;
+    @Autowired
+    AssignKeeper assignKeeper;
 
     private final int accessExpSec;
     private final int refreshExpSec;
@@ -61,8 +68,11 @@ class AuthController {
                 null,
                 user.getUsername(),
                 encoder.encode(user.getPassword()),
-                Role.SOIGNEUR); //par defaut
+                user.getRole() == null ? Role.SOIGNEUR : user.getRole());
         userRepository.save(newUser);
+        if (newUser.getRole() == Role.SOIGNEUR) {
+            assignKeeper.assignToAll(newUser.getUsername(), LocalDate.now());
+        }
         return ResponseEntity.ok("User registered");
     }
 
@@ -75,6 +85,9 @@ class AuthController {
                 ));
         UserDetails userDetails = (UserDetails) authentication.getPrincipal();
                 User authenticatedUser = userRepository.findByUsername(userDetails.getUsername());
+                if (authenticatedUser.getRole() == Role.SOIGNEUR) {
+                    assignKeeper.assignToAll(authenticatedUser.getUsername(), LocalDate.now());
+                }
                 refreshTokenRepository.findByUser(authenticatedUser)
                         .ifPresent(refreshTokenRepository::delete);
                 RefreshToken refreshToken = refreshTokenService.createRefreshToken(authenticatedUser.getId());
@@ -83,6 +96,12 @@ class AuthController {
                 .header("Set-Cookie", accessCookie(jwtUtils.generateToken(userDetails.getUsername())).toString())
                 .header("Set-Cookie", refreshCookie(refreshToken.getToken()).toString())
                 .build();
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<AuthenticatedUser> currentUser(Authentication authentication) {
+        User user = userRepository.findByUsername(authentication.getName());
+        return ResponseEntity.ok(new AuthenticatedUser(user.getUsername(), user.getRole()));
     }
 
     @PostMapping("/refresh")
@@ -160,6 +179,9 @@ class AuthController {
     }
 
     record RoleRequest(Role role) {
+    }
+
+    record AuthenticatedUser(String username, Role role) {
     }
 
 }

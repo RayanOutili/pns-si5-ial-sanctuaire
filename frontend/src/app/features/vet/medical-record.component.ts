@@ -4,8 +4,8 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { SanctuaryApi } from '../../core/api/sanctuary-api.service';
+import { AuthService } from '../../core/auth/auth.service';
 import type { Alert, Animal, Enclosure, JournalEntry, MedicalRecord, MonitoringProfile, Sensor, SeriesPoint, Treatment } from '../../core/api/models';
-import { SPACES } from '../../core/spaces';
 import { Names, alertTone, clock, owlState, personName, type IconName, type Tone } from '../../core/wording';
 import { AlertCardComponent } from '../../shared/alert-card.component';
 import { AvatarComponent } from '../../shared/avatar.component';
@@ -34,7 +34,8 @@ type Form = 'consultation' | 'traitement' | 'seuils' | null;
 })
 export class MedicalRecordComponent {
   private readonly api = inject(SanctuaryApi);
-  readonly user = SPACES.veterinaire.user;
+  private readonly auth = inject(AuthService);
+  get user() { return this.auth.user()!; }
   readonly animalId = signal('');
 
   readonly animal = signal<Animal | null>(null);
