@@ -38,8 +38,8 @@ et [0007](adr/0007-mesures-suspectes-plutot-que-rejetees.md).
 ## Bowtie quand plus aucune mesure n'est évaluée
 
 Les capteurs envoient toujours mais rien n'arrive plus aux règles d'alerte. À gauche les causes
-et ce qui les empêche, à droite ce qui limite les dégâts. La barrière en pointillés n'existe pas
-encore.
+et ce qui les empêche, à droite ce qui limite les dégâts. La case en pointillés est une barrière
+prévue mais pas développée.
 
 ```mermaid
 flowchart LR
@@ -50,7 +50,7 @@ flowchart LR
   b1 & b2 & b3 --> e(("Plus aucune mesure n'est évaluée"))
 
   e --> r1["Alerte « télémétrie muette » en 90 s"]
-  e --> r2["Hulotte s'endort sur les écrans"]
+  e --> r2["La chouette du bandeau s'endort sur les écrans"]
   e --> r3["Prévenir l'équipe hors des écrans"]
 
   r1 & r2 --> q1["Une alerte de santé arrive en retard"]
