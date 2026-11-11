@@ -1,9 +1,30 @@
-# Refuge de réhabilitation animalière
+<p align="center">
+  <img src="docs/images/hulotte.svg" alt="Hulotte, la chouette qui veille sur le refuge" width="420">
+</p>
+
+<h1 align="center">Le refuge veille</h1>
+
+<p align="center">
+  Le suivi d'un refuge de réhabilitation animalière, des capteurs des enclos jusqu'aux écrans de l'équipe
+</p>
+
+<p align="center">
+  <a href="https://github.com/RayanOutili/pns-si5-ial-sanctuaire/actions/workflows/ci.yml"><img src="https://github.com/RayanOutili/pns-si5-ial-sanctuaire/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+</p>
 
 Un refuge recueille des animaux, souvent d'espèces menacées, le temps qu'ils se rétablissent. Notre
 application suit leur santé et l'état de leurs enclos grâce à sept modèles de capteurs, laisse
 l'équipe noter ce qu'elle voit et soigne, et prévient quand quelque chose ne va pas. Le soigneur, le
 vétérinaire et la direction l'utilisent, chacun avec son propre espace.
+
+Sur chaque écran, Hulotte résume l'état du refuge. Elle veille quand tout va bien, s'inquiète
+quand une alerte attend quelqu'un et s'endort si les mesures n'arrivent plus.
+
+<p align="center">
+  <img src="docs/images/ecran-soigneur.png" alt="L'espace soigneur, avec les alertes, les enclos et la saisie d'une observation" width="800">
+  <br>
+  <sub>La journée de Camille dans l'espace soigneur</sub>
+</p>
 
 ## Lancer le projet
 
@@ -32,19 +53,18 @@ Pour provoquer une alerte et vérifier les choix d'architecture sur la pile lanc
 
 ## Ce qui n'est pas développé ou pas comme prévu
 
-| Partie | Où on en est | Ce qu'il y a à la place |
-|---|---|---|
-| Authentification et rôles | plus simple que prévu | comptes et rôles gardés par le backend, avec un jeton JWT dans un cookie. L'inscription est ouverte et chacun y choisit son rôle, aucun compte n'est créé d'avance, et un soigneur qui se connecte est affecté à tous les enclos |
-| Mise à jour des écrans | pas tout à fait comme prévu | en plus du flux en direct, les écrans soigneur et vétérinaire relisent alertes et mesures toutes les 5 secondes |
-| Historique des mesures | complété à la main | au premier lancement, 30 jours de pesées de Nayla et de température de l'eau sont écrits directement dans la base des mesures pour que les courbes ne soient pas vides. Ils ne passent ni par la vérification ni par les alertes |
-| Notifications hors des écrans, par SMS ou courriel | pas développées | les alertes arrivent en direct sur les écrans ouverts. C'est le premier risque de la [FMEA](docs/risques.md) |
-| Indicateurs de la direction sur plusieurs mois | pas développés | les séries agrégées par jour existent sur `/api/series`, la vue direction montre l'état du jour |
-| Saisie du Registre depuis le front | pas développée | enclos, animaux et capteurs se gèrent par l'API `/api/registre` |
-| Position GPS | pas comme prévu, le collier publie lui-même en MQTT au lieu d'une interrogation de l'API du fabricant | voir l'[ADR 0014](docs/adr/0014-position-gps-poussee-par-le-collier.md). La présence dans l'enclos vient d'une balise, il n'y a pas de périmètre GPS |
-| Compteur de passage d'un enclos collectif | remplacé | une balise par animal, captée par la passerelle de l'enclos |
-| Capteurs réels | simulés | chaque simulateur publie au format de son fabricant, avec son propre compte et la garantie de livraison de sa donnée. Le scénario suit l'heure de la journée |
-| Tests d'intégration et tests du front | pas développés | tests unitaires et de contrats, règles ArchUnit, build du front, et les [essais](docs/essais-et-api.md) |
-| Déploiement sécurisé | pas développé | pas de TLS, mots de passe et secret des jetons de démonstration dans le dépôt, mais comptes et droits par topic sur le broker |
+| Partie | Ce qu'il y a à la place |
+|---|---|
+| Authentification | des comptes gardés par le backend, sans serveur d'identité. L'inscription est ouverte et chacun y choisit son rôle |
+| Notifications par SMS ou courriel | les alertes n'arrivent que sur les écrans ouverts, c'est le premier risque de la [FMEA](docs/risques.md) |
+| Indicateurs de la direction sur plusieurs mois | la vue direction montre l'état du jour, les séries par jour existent sur `/api/series` |
+| Saisie du Registre depuis le front | enclos, animaux et capteurs se gèrent par l'API `/api/registre` |
+| Position GPS et compteur de passage | le collier publie lui-même en MQTT ([ADR 0014](docs/adr/0014-position-gps-poussee-par-le-collier.md)) et une balise par animal dit s'il est dans son enclos |
+| Mise à jour des écrans | en plus du flux en direct, deux écrans relisent les données toutes les 5 secondes |
+| Historique des mesures | 30 jours de mesures de démonstration écrits directement en base au premier lancement |
+| Capteurs réels | des simulateurs qui publient au format de chaque fabricant |
+| Tests d'intégration et du front | tests unitaires et de contrats, règles ArchUnit et build du front |
+| Déploiement sécurisé | pas de TLS, mots de passe de démonstration dans le dépôt |
 
 ## La documentation
 
