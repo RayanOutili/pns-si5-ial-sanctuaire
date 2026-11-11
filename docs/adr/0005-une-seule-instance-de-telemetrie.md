@@ -1,6 +1,6 @@
-# ADR 0005, Une seule instance de télémétrie
+# ADR 0005 - Une seule instance de télémétrie
 
-Statut : acceptée
+Décision acceptée.
 
 ## Contexte
 

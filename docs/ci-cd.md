@@ -13,7 +13,7 @@ un pour les contrats.
 | Front (Angular) | Node 22, installation des dépendances, build de production, qui compile aussi les gabarits et casse sur un champ mal nommé |
 | Contrats (AsyncAPI) | Node 22, validation de `contrats/asyncapi.yaml` et des schémas qu'il référence, avec `@asyncapi/cli` en version 6.2.0 |
 
-Pour lancer la même chose en local, hors de Docker, il faut Node 22 et Java 21 :
+Pour lancer la même chose en local, hors de Docker, il faut Node 22 et Java 21.
 
 ```bash
 (cd telemetrie && npm ci && npm test)
@@ -26,7 +26,7 @@ Les tests de contrat des deux applications lisent les mêmes schémas du dossier
 l'un des deux côtés change le format d'un message sans mettre le schéma à jour, sa CI échoue
 avant la fusion.
 
-Le job des contrats exécute la même commande qu'on peut lancer en local :
+Le job des contrats exécute la même commande qu'on peut lancer en local.
 
 ```bash
 npx -y @asyncapi/cli@6.2.0 validate contrats/asyncapi.yaml --fail-severity=warn
@@ -35,7 +35,7 @@ npx -y @asyncapi/cli@6.2.0 validate contrats/asyncapi.yaml --fail-severity=warn
 L'option `--fail-severity=warn` fait échouer le job dès le premier avertissement, pas
 seulement sur une erreur, pour que le fichier reste propre. Le job vérifie que le fichier est
 une description AsyncAPI valide et que ses références vers les schémas se résolvent. Il ne
-vérifie pas que les messages réellement publiés suivent la description : ça, ce sont les tests
+vérifie pas que les messages réellement publiés suivent la description, c'est le rôle des tests
 des deux applications.
 
 Les dépendances npm et Maven des deux premiers jobs sont gardées en cache entre deux exécutions.

@@ -1,6 +1,6 @@
-# ADR 0012, Des comptes et des droits par topic sur le broker
+# ADR 0012 - Des comptes et des droits par topic sur le broker
 
-Statut : acceptée
+Décision acceptée.
 
 ## Contexte
 
@@ -10,8 +10,8 @@ animal.
 
 ## Décision
 
-EMQX demande un compte, déclaré dans `emqx/utilisateurs.csv` : un par capteur, nommé comme son
-identifiant, et un par service. Les droits sont dans `emqx/droits.conf` : un capteur ne publie que
+EMQX demande un compte, déclaré dans `emqx/utilisateurs.csv`, un par capteur, nommé comme son
+identifiant, et un par service. Les droits sont dans `emqx/droits.conf`, et un capteur ne publie que
 sous `capteurs/+/<son identifiant>`, seule la télémétrie publie les mesures et son battement,
 seul le backend publie les associations, et tout le reste est refusé. Seuls Traefik et le port
 MQTT sont ouverts au réseau, le reste n'est joignable que depuis la machine.

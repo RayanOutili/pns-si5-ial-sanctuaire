@@ -1,6 +1,6 @@
-# ADR 0002, Un seul broker, EMQX, pour les capteurs et les événements
+# ADR 0002 - Un seul broker EMQX pour les capteurs et les événements
 
-Statut : acceptée
+Décision acceptée.
 
 ## Contexte
 

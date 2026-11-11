@@ -2,8 +2,8 @@
 
 Un refuge recueille des animaux, souvent d'espèces menacées, le temps qu'ils se rétablissent. Notre
 application suit leur santé et l'état de leurs enclos grâce à sept modèles de capteurs, laisse
-l'équipe noter ce qu'elle voit et soigne, et prévient quand quelque chose ne va pas. Trois personas
-l'utilisent, chacun avec son espace : le soigneur, le vétérinaire et la direction.
+l'équipe noter ce qu'elle voit et soigne, et prévient quand quelque chose ne va pas. Le soigneur, le
+vétérinaire et la direction l'utilisent, chacun avec son propre espace.
 
 ## Lancer le projet
 
@@ -23,14 +23,14 @@ les capteurs du bassin des loutres et les écrans se remplissent seuls.
 | La télémétrie | http://localhost:3000/sante et http://localhost:3000/rejets |
 | Le dashboard d'EMQX | http://localhost:18083, avec admin et public |
 
-Au premier lancement il n'y a aucun compte : on en crée un par persona sur
+Au premier lancement il n'y a aucun compte. On en crée un par persona sur
 http://localhost/register, en choisissant son rôle. Pour repartir de zéro, `docker compose down -v`
 efface les bases.
 
 Pour provoquer une alerte et vérifier les choix d'architecture sur la pile lancée, voir
 [Essais et API](docs/essais-et-api.md).
 
-## Ce qui n'est pas développé, ou pas comme prévu
+## Ce qui n'est pas développé ou pas comme prévu
 
 | Partie | Où on en est | Ce qu'il y a à la place |
 |---|---|---|

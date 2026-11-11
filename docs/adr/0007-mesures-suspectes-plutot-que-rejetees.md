@@ -1,6 +1,6 @@
-# ADR 0007, Des mesures suspectes plutôt que rejetées
+# ADR 0007 - Des mesures suspectes plutôt que rejetées
 
-Statut : acceptée
+Décision acceptée.
 
 ## Contexte
 
@@ -27,5 +27,5 @@ règle uniquement dans la surveillance, avec les plages normales.
 ## Conséquences
 
 - Une règle métier ne vit qu'à un endroit.
-- Une seule alerte « à vérifier sur place » par sujet et grandeur : tant qu'elle n'est pas
+- Une seule alerte « à vérifier sur place » par sujet et grandeur. Tant qu'elle n'est pas
   résolue, les mesures suspectes suivantes sont seulement journalisées.

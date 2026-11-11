@@ -5,10 +5,11 @@
 On suit une FMEA. Pour chaque composant, on liste comment il peut défaillir, ce que ça provoque
 et pourquoi ça arrive. Chaque mode de défaillance reçoit trois notes de 1 à 10.
 
-- **Gravité (G)** : l'effet le plus grave crédible, sans tenir compte de la fréquence.
-- **Occurrence (O)** : la probabilité que la cause se produise.
-- **Détection (D)** : la chance de s'en rendre compte à temps. L'échelle est inversée, 1 veut
-  dire toujours détecté et 10 jamais.
+| Note | Ce qu'elle mesure |
+|---|---|
+| Gravité (G) | l'effet le plus grave crédible, sans tenir compte de la fréquence |
+| Occurrence (O) | la probabilité que la cause se produise |
+| Détection (D) | la chance de s'en rendre compte à temps. L'échelle est inversée, 1 veut dire toujours détecté et 10 jamais |
 
 La priorité est le produit **G × O × D**. On agit sur les priorités les plus hautes, et sur toute
 gravité de 9 ou 10 même si la priorité reste basse. Pour baisser une priorité, on peut réduire la
@@ -71,9 +72,9 @@ ramenées à une priorité basse, et un test ou un essai du README le vérifie.
 | écran qui garde des alertes périmées | flux en direct rouvert seul par le navigateur, relecture toutes les 30 secondes côté soigneur |
 | historique illisible quand la télémétrie ne répond pas | le backend répond 503 et l'écran affiche « pas de mesure » |
 
-## Bowtie, plus aucune mesure n'est évaluée
+## Bowtie quand plus aucune mesure n'est évaluée
 
-C'est l'événement le plus grave du système : les capteurs continuent d'envoyer, mais plus rien
+C'est l'événement le plus grave du système. Les capteurs continuent d'envoyer, mais plus rien
 n'arrive jusqu'aux règles d'alerte. À gauche, ses causes et les barrières qui l'empêchent. À
 droite, ses conséquences et les barrières qui les limitent une fois qu'il s'est produit. Les
 barrières en pointillés n'existent pas encore.

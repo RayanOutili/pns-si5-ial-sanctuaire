@@ -1,7 +1,7 @@
 # Les domaines
 
-On part du besoin et des données, puis on découpe le problème avec le Domain-Driven Design :
-vocabulaire, domain stories, sous-domaines, bounded contexts, context map, et enfin le modèle à
+On part du besoin et des données, puis on découpe le problème avec le Domain-Driven Design. On passe par le
+vocabulaire, les domain stories, les sous-domaines, bounded contexts, context map, et enfin le modèle à
 l'intérieur de chaque contexte.
 
 ## Le besoin
@@ -49,7 +49,7 @@ Ces mots ont le même sens dans nos échanges, dans la doc et dans le code (entr
 | Canal | une grandeur d'un capteur qui en mesure plusieurs, avec son propre identifiant, comme `h5-t` |
 | Plage normale (NormalRange) | le minimum et le maximum acceptables pour un sujet, avec une tolérance et une durée minimale |
 | Plage du capteur | ce que le capteur sait mesurer d'après son fabricant |
-| Mesure suspecte | une valeur hors de la plage du capteur : panne ou vraie urgence |
+| Mesure suspecte | une valeur hors de la plage du capteur, panne ou vraie urgence |
 | Profil de surveillance (MonitoringProfile) | l'ensemble des plages normales d'un sujet |
 | Alerte (Alert) | le constat qu'une règle n'est pas respectée |
 | Prise en charge | le moment où quelqu'un s'occupe d'une alerte |
@@ -72,8 +72,8 @@ Un scénario par persona, avec ses mots à lui.
 flowchart LR
   soigneuse(["Soigneuse"])
   journee["Ses enclos du jour"]
-  alerte["Alerte : eau du bassin trop chaude"]
-  observation["Observation : Nayla a peu mangé"]
+  alerte["Eau du bassin trop chaude"]
+  observation["Observation « Nayla a peu mangé »"]
   veto(["Vétérinaire"])
 
   soigneuse -->|"1. ouvre sa journée"| journee
@@ -83,7 +83,7 @@ flowchart LR
   observation -->|"5. arrive dans le dossier de Nayla"| veto
 ```
 
-Ce qui compte pour lui tout de suite : une eau trop chaude, une porte restée ouverte, une valeur
+Ce qui compte pour lui tout de suite, c'est une eau trop chaude, une porte restée ouverte, une valeur
 impossible. Les tendances sur plusieurs mois ne le concernent pas.
 
 ### Le vétérinaire
@@ -91,7 +91,7 @@ impossible. Les tendances sur plusieurs mois ne le concernent pas.
 ```mermaid
 flowchart LR
   veto(["Vétérinaire"])
-  alerte["Alerte : Nayla pèse 7,4 kg"]
+  alerte["Nayla ne pèse plus que 7,4 kg"]
   fiche["Dossier de Nayla"]
   courbes["Courbes du poids et de la température"]
   notes["Observations des soigneurs"]
@@ -106,7 +106,7 @@ flowchart LR
   veto -->|"5. ajuste pour cet animal"| plage
 ```
 
-Ce qui compte pour lui : qu'une pesée ou une température ne se perde jamais, et qu'un capteur qui
+Ce qui compte pour lui, c'est qu'une pesée ou une température ne se perde jamais, et qu'un capteur qui
 se tait soit signalé, pour qu'un trou dans une courbe ne passe pas inaperçu.
 
 ### La direction
@@ -114,20 +114,23 @@ se tait soit signalé, pour qu'un trou dans une courbe ne passe pas inaperçu.
 ```mermaid
 flowchart LR
   direction(["Directrice"])
-  vue["Vue du refuge"]
-  absent["Oscar n'est plus capté dans son enclos"]
-  muet["Capteur muet dans l'abri"]
-  equipe["Soigneuse affectée"]
+  indicateurs["Indicateurs du refuge"]
+  incidents["Incidents par semaine"]
+  occupation["Occupation sur 12 mois"]
+  muet["Capteur muet dans l'enclos des lynx"]
+  registre["Registre avec un nouvel animal et un nouveau compte"]
 
-  direction -->|"1. ouvre"| vue
-  vue -->|"2. signale"| absent
-  vue -->|"2. signale"| muet
-  direction -->|"3. regarde la dernière position GPS"| absent
+  direction -->|"1. consulte chaque semaine"| indicateurs
+  indicateurs -->|"2. détaille"| incidents
+  indicateurs -->|"2. détaille"| occupation
+  indicateurs -->|"3. signale"| muet
   direction -->|"4. fait remplacer"| muet
-  direction -->|"5. prévient"| equipe
+  direction -->|"5. enregistre une arrivée et crée un compte"| registre
 ```
 
-Ce qui compte pour elle : l'état d'ensemble, pas chaque mesure une par une.
+Ce qui compte pour elle, c'est l'état d'ensemble semaine après semaine et pas chaque mesure une
+par une. Elle veut aussi savoir tout de suite qu'un animal n'est plus capté dans son enclos, avec
+sa dernière position GPS.
 
 ## Sous-domaines et bounded contexts
 
@@ -143,8 +146,8 @@ Ce qui compte pour elle : l'état d'ensemble, pas chaque mesure une par une.
 
 Les deux sous-domaines cœur sont notre valeur ajoutée. Des logiciels de dossier médical pour les
 zoos existent déjà, notre différence est de les croiser avec un suivi automatique et des règles
-propres à chaque animal. C'est là qu'on a mis le plus de soin : modèle riche, architecture
-hexagonale, tests sur les règles. Les contextes support restent simples.
+propres à chaque animal. C'est là qu'on a mis le plus de soin, avec un modèle riche, une architecture
+hexagonale et des tests sur les règles. Les contextes support restent simples.
 
 La Santé de l'animal a deux contextes parce que les deux métiers ne parlent pas la même langue. Le
 soigneur écrit « Nayla boite et a peu mangé », le vétérinaire « boiterie antérieure gauche,
@@ -249,7 +252,7 @@ et un index unique la garantit aussi en base.
 | balise | `beacon`, `inRange`, `rssi`, `at` | présence, 1 captée et 0 absente | 0 à 1 |
 | collier GPS | `dev`, `lat`, `lon`, `sat`, `utc` | latitude sur `<id>-lat`, longitude sur `<id>-lon` | -90 à 90°, -180 à 180° |
 
-Le sujet d'une mesure est fixé à son arrivée : si un animal change d'enclos, son historique reste
+Le sujet d'une mesure est fixé à son arrivée. Si un animal change d'enclos, son historique reste
 juste.
 
 ### Santé de l'animal
@@ -262,7 +265,7 @@ juste.
 | Repositories | ObservationRepository, MealRepository | MedicalRecordRepository, qui enregistre le dossier entier |
 | Événements | ObservationFlagged, quand une observation est signalée | il écoute ObservationFlagged |
 
-Quelques règles portées par le domaine : rien n'est daté du futur, une observation ne se signale
+Le domaine porte quelques règles. Rien n'est daté du futur, une observation ne se signale
 qu'une fois, un traitement ne se clôture qu'une fois, chaque écriture dans le dossier ajoute une
 entrée au journal, et deux écritures simultanées dans le même dossier ne s'écrasent pas, la seconde
 reçoit un 409.

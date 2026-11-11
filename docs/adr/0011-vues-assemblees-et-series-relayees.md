@@ -1,6 +1,6 @@
-# ADR 0011, Des vues assemblées à la demande et des séries relayées par le backend
+# ADR 0011 - Des vues assemblées à la demande et des séries relayées par le backend
 
-Statut : acceptée
+Décision acceptée.
 
 ## Contexte
 

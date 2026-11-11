@@ -1,6 +1,6 @@
-# ADR 0010, Un flux d'événements envoyés par le serveur plutôt que WebSocket
+# ADR 0010 - Un flux d'événements envoyés par le serveur plutôt que WebSocket
 
-Statut : acceptée
+Décision acceptée.
 
 ## Contexte
 

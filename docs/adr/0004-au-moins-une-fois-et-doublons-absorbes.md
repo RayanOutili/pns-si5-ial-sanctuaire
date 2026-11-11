@@ -1,6 +1,6 @@
-# ADR 0004, Une garantie par donnée, au moins une fois avec des doublons absorbés
+# ADR 0004 - Une garantie par donnée au moins une fois avec des doublons absorbés
 
-Statut : acceptée
+Décision acceptée.
 
 ## Contexte
 
@@ -11,10 +11,10 @@ et le broker, pas de bout en bout jusqu'à la base.
 
 ## Décision
 
-Chaque capteur publie avec la garantie de sa donnée : QoS 0 pour les relevés périodiques que le
+Chaque capteur publie avec la garantie de sa donnée, QoS 0 pour les relevés périodiques que le
 suivant remplace (eau, air, présence, position), QoS 1 pour les événements et la santé (porte,
 poids, température corporelle). Après la télémétrie, tout passe au moins une fois. Les doublons
-sont absorbés à chaque étape : la base des mesures refuse une seconde mesure pour le même capteur,
+sont absorbés à chaque étape. La base des mesures refuse une seconde mesure pour le même capteur,
 la même grandeur et le même instant, et le backend n'a jamais plus d'une alerte active par sujet,
 grandeur et type.
 

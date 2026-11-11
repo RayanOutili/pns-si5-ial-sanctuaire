@@ -1,6 +1,6 @@
-# ADR 0006, Deux bases, TimescaleDB pour les mesures et PostgreSQL pour le métier
+# ADR 0006 - Deux bases avec TimescaleDB pour les mesures et PostgreSQL pour le métier
 
-Statut : acceptée
+Décision acceptée.
 
 ## Contexte
 

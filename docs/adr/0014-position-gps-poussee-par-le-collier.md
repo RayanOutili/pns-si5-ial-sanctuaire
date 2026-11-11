@@ -1,6 +1,6 @@
-# ADR 0014, Une position GPS poussée par le collier en MQTT
+# ADR 0014 - Une position GPS poussée par le collier en MQTT
 
-Statut : acceptée, remplace l'interrogation de l'API du fabricant
+Décision acceptée, elle remplace l'interrogation de l'API du fabricant.
 
 ## Contexte
 

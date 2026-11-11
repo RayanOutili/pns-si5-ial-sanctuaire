@@ -1,6 +1,6 @@
-# ADR 0008, Un battement de cœur et un silence jugé à la fréquence de chaque capteur
+# ADR 0008 - Un battement de cœur et un silence jugé à la fréquence de chaque capteur
 
-Statut : acceptée
+Décision acceptée.
 
 ## Contexte
 
@@ -26,7 +26,7 @@ fréquence. Tant que la télémétrie est muette, aucune alerte de capteur muet 
 ## Conséquences
 
 - Le silence devient une alerte comme les autres, avec quelqu'un qui la prend en charge.
-- Un capteur à événements comme une porte n'a pas de fréquence naturelle : on lui donne un jour,
+- Un capteur à événements comme une porte n'a pas de fréquence naturelle, on lui donne un jour,
   il n'est donc déclaré muet qu'après trois jours.
-- Le dernier battement est en mémoire : après un redémarrage du backend, le silence se compte
+- Le dernier battement est en mémoire, donc après un redémarrage du backend, le silence se compte
   depuis ce redémarrage.

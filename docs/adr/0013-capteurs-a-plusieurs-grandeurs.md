@@ -1,6 +1,6 @@
-# ADR 0013, Un canal par grandeur pour les capteurs qui en mesurent plusieurs
+# ADR 0013 - Un canal par grandeur pour les capteurs qui en mesurent plusieurs
 
-Statut : acceptée
+Décision acceptée.
 
 ## Contexte
 
@@ -26,6 +26,6 @@ inconnu du Registre, tout le message est rejeté.
 
 ## Conséquences
 
-- Le backend n'a pas changé : un canal est un capteur comme un autre.
+- Le backend n'a pas changé, car un canal est un capteur comme un autre.
 - Un canal peut se taire, être réglé ou déplacé sans toucher à l'autre.
 - Une position se lit en deux mesures, que l'écran recompose.

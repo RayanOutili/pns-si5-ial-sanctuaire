@@ -1,10 +1,12 @@
 # Architecture
 
-On décrit le système avec le modèle C4, du plus large au plus fin, puis on suit les données :
-comment on les collecte, comment elles circulent, où on les garde et ce qu'on en fait. Les choix
-qui le méritent sont justifiés dans les [ADR](adr/README.md).
+On décrit le système avec le modèle C4, du plus large au plus fin, en suivant les données de leur
+collecte à leur traitement. Le niveau 4, le code, n'est pas dessiné. Le C4 le garde pour les
+parties où il apporte quelque chose, et l'organisation du code est décrite dans la
+[structure du code](structure-code.md). Les choix qui le méritent sont justifiés dans les
+[ADR](adr/README.md).
 
-## Niveau 1, le contexte
+## Le contexte (niveau 1)
 
 ```mermaid
 flowchart TB
@@ -20,10 +22,10 @@ flowchart TB
   capteurs -->|"publient leurs mesures en MQTT, chacun dans son format"| systeme
 ```
 
-Les capteurs sont simulés, mais les simulateurs publient ce que publierait le vrai matériel : le
+Les capteurs sont simulés, mais les simulateurs publient ce que publierait le vrai matériel, avec le
 format du fabricant, un compte par capteur et la garantie de livraison qui convient à la donnée.
 
-## Niveau 2, les conteneurs
+## Les conteneurs (niveau 2)
 
 ```mermaid
 flowchart LR
@@ -63,21 +65,21 @@ flowchart LR
 | TimescaleDB | les mesures dans le temps, à la télémétrie |
 | PostgreSQL | le reste du métier, au backend, avec un schéma par module |
 
-## La collecte, dans la télémétrie
+## La collecte et les composants de la télémétrie (niveau 3)
 
 Les mesures arrivent en continu, dans le format de chaque fabricant. On les traite dans un service
 à part pour qu'une rafale de messages ne ralentisse pas les écrans et que les mesures continuent
 d'être enregistrées pendant un redémarrage du backend ([ADR 0001](adr/0001-telemetrie-en-service-a-part.md)).
 
-Voici ce qu'envoie la balance de Nayla, et ce qu'en fait la télémétrie :
+Voici ce qu'envoie la balance de Nayla, et ce qu'en fait la télémétrie.
 
 ```
 capteurs/balance/b12   {"dev": "b12", "w": 9500, "u": "g", "ts": 1791574860}
 evenements/mesures     {"subject": {"type": "animal", "id": "nayla"}, "quantity": "weight", "value": 9.5, "unit": "kg", ...}
 ```
 
-Le backend ne lit jamais les messages bruts. La télémétrie joue le rôle de couche anticorruption :
-changer de modèle de capteur ne touche qu'elle. Elle est construite comme un pipeline, et chaque
+Le backend ne lit jamais les messages bruts. La télémétrie joue le rôle de couche anticorruption,
+et changer de modèle de capteur ne touche qu'elle. Elle est construite comme un pipeline, et chaque
 étape peut écarter un message avec sa raison.
 
 ```mermaid
@@ -119,7 +121,7 @@ Un message qui ne donne pas de mesure n'est jamais jeté sans trace.
 | incohérent | date dans le futur, point GPS pris avec moins de 4 satellites | idem |
 | hors de la plage du capteur | 150 °C pour une sonde qui mesure de -20 à 100 °C | gardé, et publié comme mesure suspecte, car ce peut être une vraie urgence ([ADR 0007](adr/0007-mesures-suspectes-plutot-que-rejetees.md)) |
 
-Certains capteurs envoient deux grandeurs dans le même message : la station climat (air et
+Certains capteurs envoient deux grandeurs dans le même message, comme la station climat (air et
 humidité) et le collier GPS (latitude et longitude). Leur traducteur rend une mesure par grandeur,
 et chaque grandeur est un canal avec son identifiant dans le Registre, comme `h5-t` et `h5-h`. Le
 reste du système les traite comme n'importe quel capteur ([ADR 0013](adr/0013-capteurs-a-plusieurs-grandeurs.md)).
@@ -140,7 +142,7 @@ Les topics et leurs messages sont décrits en AsyncAPI dans `contrats/asyncapi.y
 valide. Chaque compte n'a accès qu'aux topics de son rôle ([ADR 0012](adr/0012-comptes-et-droits-sur-le-broker.md)).
 
 Toutes les données n'ont pas la même importance, donc pas la même garantie entre le capteur et le
-broker ([ADR 0004](adr/0004-au-moins-une-fois-et-doublons-absorbes.md)) :
+broker ([ADR 0004](adr/0004-au-moins-une-fois-et-doublons-absorbes.md)).
 
 | Donnée | Garantie | Pourquoi |
 |---|---|---|
@@ -149,18 +151,15 @@ broker ([ADR 0004](adr/0004-au-moins-une-fois-et-doublons-absorbes.md)) :
 | poids, température corporelle | au moins une fois (QoS 1) | une pesée est rare, et c'est la santé d'un animal |
 
 Une fois acceptée par la télémétrie, une mesure arrive au moins une fois jusqu'au backend. Trois
-mécanismes s'en chargent :
+mécanismes s'en chargent.
 
-- **l'outbox** : la mesure et le message à publier sont écrits dans la même transaction, puis un
-  relais les publie ([ADR 0003](adr/0003-outbox-pour-publier-les-mesures.md)) ;
-- **la reprise** : session persistante d'un jour, accusé de réception envoyé seulement après
-  l'enregistrement, pause si la base des mesures tombe, une seule instance
-  ([ADR 0005](adr/0005-une-seule-instance-de-telemetrie.md)) ;
-- **les doublons absorbés** : la base refuse une seconde mesure pour le même capteur, la même
-  grandeur et le même instant, et il n'y a jamais plus d'une alerte active par sujet, grandeur et
-  type.
+| Mécanisme | Ce qu'il fait |
+|---|---|
+| L'outbox | la mesure et le message à publier sont écrits dans la même transaction, puis un relais les publie ([ADR 0003](adr/0003-outbox-pour-publier-les-mesures.md)) |
+| La reprise | session persistante d'un jour, accusé de réception envoyé seulement après l'enregistrement, pause si la base des mesures tombe, une seule instance ([ADR 0005](adr/0005-une-seule-instance-de-telemetrie.md)) |
+| Les doublons absorbés | la base refuse une seconde mesure pour le même capteur, la même grandeur et le même instant, et il n'y a jamais plus d'une alerte active par sujet, grandeur et type |
 
-Le battement de cœur, lui, part en QoS 0 sans outbox ni rejeu : un vieux battement rejoué
+Le battement de cœur, lui, part en QoS 0 sans outbox ni rejeu, car un vieux battement rejoué
 masquerait justement le silence qu'on cherche à voir ([ADR 0008](adr/0008-battement-de-coeur-et-silence-par-capteur.md)).
 
 ## Le stockage
@@ -168,7 +167,7 @@ masquerait justement le silence qu'on cherche à voir ([ADR 0008](adr/0008-batte
 | Base | Contenu | Propriétaire |
 |---|---|---|
 | TimescaleDB | mesures, outbox, messages rejetés, agrégats par heure et par jour | télémétrie |
-| PostgreSQL | un schéma par module : `registry`, `monitoring`, `care`, `medical`, et les comptes dans le schéma par défaut | backend |
+| PostgreSQL | un schéma par module (`registry`, `monitoring`, `care`, `medical`) et les comptes dans le schéma par défaut | backend |
 
 Les deux bases n'ont pas le même profil et une panne de l'une n'arrête pas l'autre
 ([ADR 0006](adr/0006-deux-bases-timescaledb-et-postgresql.md)). Les schémas évoluent par
@@ -178,10 +177,10 @@ Les courbes lisent deux agrégats continus de TimescaleDB, par heure et par jour
 à jour seule. La dernière tranche, pas encore calculée, est complétée à la volée. Une requête ne
 renvoie jamais plus de 5000 points, et le pas brut est limité à 7 jours.
 
-## Le traitement, dans le backend
+## Le traitement et les composants du backend (niveau 3)
 
 Le backend est un monolithe modulaire, avec un paquet par bounded context. L'effort suit la valeur
-du contexte : la surveillance est en architecture hexagonale, les soins et le dossier médical ont un
+du contexte. La surveillance est en architecture hexagonale, les soins et le dossier médical ont un
 domaine sans Spring, le Registre reste en couches simples ([ADR 0009](adr/0009-hexagonal-pour-le-coeur-couches-pour-le-support.md)).
 
 ```mermaid
@@ -221,15 +220,15 @@ service qu'un autre expose, et annonce ses faits par un événement, sans savoir
 jamais les tables d'un autre. Un test ArchUnit vérifie ces règles à chaque build.
 
 **Les comptes** sont gardés par le module `auth`, avec Spring Security. À la connexion, le backend
-pose deux cookies `httpOnly` : un jeton JWT signé valable 15 minutes et un jeton de renouvellement
+pose deux cookies `httpOnly`, un jeton JWT signé valable 15 minutes et un jeton de renouvellement
 valable une semaine, gardé en base. Un filtre lit le jeton à chaque requête, et chaque groupe de
-routes est réservé à des rôles : la direction n'ouvre pas un dossier médical, un soigneur non plus.
+routes est réservé à des rôles. La direction n'ouvre pas un dossier médical, un soigneur non plus.
 Le jeton voyage dans un cookie plutôt que dans un en-tête parce que le flux des alertes passe par
 `EventSource`, qui ne sait pas ajouter d'en-tête. On n'a pas pris de serveur d'identité comme
 Keycloak, un service de plus pour trois rôles.
 
 **La surveillance** compare chaque mesure à la plage normale de son sujet. Une plage a un minimum,
-un maximum, une tolérance et une durée minimale. La tolérance évite les alertes en rafale : une
+un maximum, une tolérance et une durée minimale. La tolérance évite les alertes en rafale. Une
 alerte ouverte à 23,4 °C pour une plage de 18 à 23 °C ne se ferme qu'en dessous de 22,5 °C avec une
 tolérance de 0,5. La durée minimale demande qu'un écart dure avant d'alerter. Elle est aussi
 surveillée par une tâche planifiée, si bien qu'une porte restée ouverte 15 minutes déclenche une
@@ -264,7 +263,7 @@ s'inquiète quand une alerte attend quelqu'un, et s'endort quand la télémétri
 
 ## Deux flux en détail
 
-Une eau de bassin trop chaude :
+Premier flux, une eau de bassin trop chaude.
 
 ```mermaid
 sequenceDiagram
@@ -285,7 +284,7 @@ sequenceDiagram
   Surv-)Front: AlertChanged par le flux SSE
 ```
 
-La télémétrie s'arrête, puis repart :
+Second flux, la télémétrie s'arrête puis repart.
 
 ```mermaid
 sequenceDiagram
@@ -319,6 +318,6 @@ Pendant l'arrêt, EMQX garde les messages des capteurs, qui sont traités à la 
 | Tests | JUnit, ArchUnit, Jest, GitHub Actions | tests, règles d'architecture et build des trois applications à chaque push |
 | Déploiement | Docker Compose | tout se lance avec une commande, simulateurs compris |
 
-Les contraintes qui ont pesé sur ces choix : une équipe de trois et peu de temps, un faible volume
+Les contraintes qui ont pesé sur ces choix sont une équipe de trois et peu de temps, un faible volume
 de mesures, un lancement avec Docker seul, et des capteurs qu'on ne contrôle pas, chacun avec son
 format.

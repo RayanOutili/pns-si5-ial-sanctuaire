@@ -1,6 +1,6 @@
-# ADR 0001, La télémétrie en service à part, le reste en monolithe modulaire
+# ADR 0001 - La télémétrie en service à part et le reste en monolithe modulaire
 
-Statut : acceptée
+Décision acceptée.
 
 ## Contexte
 
@@ -26,7 +26,7 @@ vérifiées, jamais aux messages bruts.
 
 ## Conséquences
 
-- La télémétrie est la couche anticorruption : un nouveau modèle de capteur ne touche qu'elle.
+- La télémétrie est la couche anticorruption, et un nouveau modèle de capteur ne touche qu'elle.
 - Deux langages et deux chaînes d'outils, Maven et npm. Les deux côtés ne partagent que des
   contrats JSON Schema, vérifiés par les tests des deux applications.
 - Un service de plus à déployer, et les écrans passent par le backend pour lire les séries

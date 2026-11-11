@@ -1,6 +1,6 @@
-# ADR 0003, Une outbox pour publier les mesures enregistrées
+# ADR 0003 - Une outbox pour publier les mesures enregistrées
 
-Statut : acceptée
+Décision acceptée.
 
 ## Contexte
 

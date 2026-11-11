@@ -1,6 +1,6 @@
-# ADR 0009, Une architecture hexagonale pour le cœur, des couches simples pour le support, vérifiées par ArchUnit
+# ADR 0009 - Une architecture hexagonale pour le cœur et des couches simples pour le support vérifiées par ArchUnit
 
-Statut : acceptée
+Décision acceptée.
 
 ## Contexte
 
@@ -10,7 +10,7 @@ des paquets d'un seul projet Maven, donc rien n'empêche un module d'en importer
 
 ## Décision
 
-La surveillance est en architecture hexagonale : son domaine ne connaît ni Spring ni la base, et
+La surveillance est en architecture hexagonale. Son domaine ne connaît ni Spring ni la base, et
 ses règles se testent seules. Les soins et le dossier médical ont aussi un domaine sans Spring. Le
 Registre reste en couches simples. Un test ArchUnit vérifie à chaque build qu'aucun domaine ne
 dépend de Spring ou de la base, qu'aucun cas d'usage ne dépend d'un contrôleur, qu'aucun module ne

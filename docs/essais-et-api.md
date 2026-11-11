@@ -1,7 +1,7 @@
 # Essais et API
 
-Tout ce qui sert à manipuler la pile lancée : réglages, capteurs de la démo, vérification des choix
-d'architecture, essais pas à pas et routes de l'API. Le lancement est dans le [README](../README.md).
+Ce qui sert à manipuler la pile lancée, avec les réglages, les capteurs de la démo, la vérification
+des choix d'architecture, les essais pas à pas et les routes de l'API. Le lancement est dans le [README](../README.md).
 
 ## Les réglages
 
@@ -18,9 +18,9 @@ copier `.env.example` en `.env`, que docker compose lit tout seul.
 | `JWT_ACCESS_EXPIRATION`, `JWT_REFRESH_EXPIRATION` | 15 minutes et une semaine, en millisecondes | durée du jeton et du jeton de renouvellement |
 
 La télémétrie lit aussi `HEARTBEAT_INTERVAL_SECONDS`, l'intervalle de son battement de cœur
-(30 secondes par défaut). `docker-compose.yml` ne la transmet pas : pour la changer, il faut
+(30 secondes par défaut). `docker-compose.yml` ne la transmet pas, et pour la changer, il faut
 l'ajouter à la section `environment` du service `telemetry`. Le backend lit de la même façon trois
-propriétés de `application.yml` :
+propriétés de `application.yml`.
 
 | Propriété | Valeur par défaut | Rôle |
 |---|---|---|
@@ -53,7 +53,7 @@ est ignoré sans erreur. Ces mots de passe sont ceux de la démonstration, à ne
 
 Le registre de démonstration contient le bassin des loutres, les loutres Nayla et
 Oscar, et la soigneuse `camille`. Le service `simulateurs` fait vivre leurs capteurs, chacun au
-format de son fabricant et avec sa garantie de livraison :
+format de son fabricant et avec sa garantie de livraison.
 
 | Capteur | Identifiant | Sujet | Rythme du scénario | Plage normale |
 |---|---|---|---|---|
@@ -67,12 +67,12 @@ format de son fabricant et avec sa garantie de livraison :
 
 L'eau et l'air suivent l'heure de la journée avec un peu de bruit, le poids bouge de quelques
 grammes, et Oscar se promène à quelques mètres du bassin. Le scénario reste toujours dans les
-plages normales : les alertes viennent de ce qu'on provoque à la main.
+plages normales, et les alertes viennent de ce qu'on provoque à la main.
 
 ## Se connecter en ligne de commande
 
 Les essais qui touchent à l'API demandent un compte du bon rôle. On en crée un par rôle, et on
-garde le cookie de chacun dans un fichier :
+garde le cookie de chacun dans un fichier.
 
 ```bash
 for compte in camille:SOIGNEUR veto:VETERINAIRE direction:DIRECTION; do
@@ -108,7 +108,7 @@ cookie du compte direction, créé plus haut.
 ## Provoquer une alerte
 
 Le scénario de démonstration reste dans les plages normales. Pour voir une alerte, on lance un
-simulateur à la main dans l'image des simulateurs, sans rien installer :
+simulateur à la main dans l'image des simulateurs, sans rien installer.
 
 ```bash
 docker compose run --rm simulateurs node sonde-bassin.js --pic
@@ -133,14 +133,14 @@ scénario complet avec `docker compose up -d simulateurs`.
 
 Les alertes de silence se lisent comme les autres, avec `GET /api/alertes?statut=ACTIVE`.
 
-1. `SCENARIO_SANS=t7 docker compose up -d simulateurs` : la sonde `t7` se tait. Environ 90
+1. `SCENARIO_SANS=t7 docker compose up -d simulateurs` et la sonde `t7` se tait. Environ 90
    secondes plus tard (fréquence attendue de 30 secondes, fois 3), plus une vérification de 15
    secondes au plus, une alerte `SENSOR_SILENT` s'ouvre pour `t7`.
-2. `docker compose up -d simulateurs` : la sonde reparle et l'alerte se ferme toute seule.
-3. `docker compose stop telemetry` : au bout d'environ 90 secondes, une alerte `TELEMETRY_SILENT`
+2. `docker compose up -d simulateurs` fait reparler la sonde, puis l'alerte se ferme toute seule.
+3. `docker compose stop telemetry` et au bout d'environ 90 secondes, une alerte `TELEMETRY_SILENT`
    s'ouvre et Hulotte s'endort. Pendant qu'elle est ouverte, aucune alerte de capteur muet ne
    s'ouvre.
-4. `docker compose start telemetry` : le premier battement part 30 secondes après le démarrage,
+4. `docker compose start telemetry` et le premier battement part 30 secondes après le démarrage,
    puis l'alerte se ferme toute seule.
 
 Le dernier battement est gardé en mémoire par le backend. Après un redémarrage du backend, le
@@ -166,9 +166,9 @@ Une mesure acceptée par la télémétrie attend le backend dans le broker.
 1. `SCENARIO_SANS=b12 docker compose up -d simulateurs`
 2. `docker compose stop backend`
 3. `docker compose run --rm simulateurs node balance.js --poids 7.4`
-4. `docker compose start backend` : une fois le backend démarré, l'alerte de poids de Nayla
+4. `docker compose start backend` et une fois le backend démarré, l'alerte de poids de Nayla
    s'ouvre, datée de la pesée.
-5. `docker compose up -d simulateurs` : le scénario reprend la balance et l'alerte se ferme.
+5. `docker compose up -d simulateurs` rend la balance au scénario, puis l'alerte se ferme.
 
 ### Suivre une mesure
 
@@ -183,7 +183,7 @@ curl "http://localhost:3000/rejets?type=out_of_sensor_range"
 ```
 
 Les séries de mesures se lisent sur la télémétrie, ou par le backend sur `/api/series`, avec des
-dates à adapter :
+dates à adapter.
 
 ```bash
 curl "http://localhost:3000/series?type=enclosure&id=bassin-loutres&grandeur=water_temperature&depuis=2026-11-09&jusqua=2026-11-10&pas=heure"
@@ -197,7 +197,7 @@ dépasse jamais 5000 points, et les tranches sont alignées sur l'UTC.
 mesure, avec la raison. Le paramètre `type` prend `unreadable`, `unknown_sensor`,
 `inconsistent` ou `out_of_sensor_range`, et `limite` va de 1 à 500 (50 par défaut).
 
-Pour voir passer les mesures republiées pour le backend :
+Pour voir passer les mesures republiées pour le backend.
 
 ```bash
 docker compose run --rm simulateurs node -e "const c=require('mqtt').connect('mqtt://emqx:1883',{username:'backend',password:'backend-demo'});c.subscribe(['evenements/mesures','evenements/mesures-suspectes']);c.on('message',(t,m)=>console.log(t,m.toString()))"
@@ -247,19 +247,19 @@ un rôle qui n'a pas accès, la réponse est 401.
 | `GET /api/soins/observations` | les observations d'un animal (`animal=<id>`) ou des animaux d'un enclos (`enclos=<id>`), de la plus récente à la plus ancienne. Période facultative `du` et `au`, en ISO 8601 |
 | `POST /api/soins/observations` | note une observation, corps `{"animalId": "nayla", "author": "camille", "text": "...", "flagged": false}`. Avec `"flagged": true`, elle est aussitôt signalée au vétérinaire |
 | `POST /api/soins/observations/<id>/signalement` | signale après coup une observation, corps `{"by": "camille"}`. Une observation ne se signale qu'une fois |
-| `GET` et `POST /api/soins/repas` | les repas, avec les mêmes filtres, et la saisie d'un repas : `{"animalId": "nayla", "author": "camille", "food": "poisson", "quantityGrams": 400, "eaten": "PARTLY"}`. `eaten` vaut `ALL`, `PARTLY` ou `NOTHING` |
-| `GET /api/dossier-medical/animaux/<id>` | le dossier médical : consultations, traitements en cours et terminés, observations signalées, journal |
+| `GET` et `POST /api/soins/repas` | les repas, avec les mêmes filtres, et la saisie d'un repas avec `{"animalId": "nayla", "author": "camille", "food": "poisson", "quantityGrams": 400, "eaten": "PARTLY"}`. `eaten` vaut `ALL`, `PARTLY` ou `NOTHING` |
+| `GET /api/dossier-medical/animaux/<id>` | le dossier médical avec ses consultations, traitements en cours et terminés, observations signalées, journal |
 | `GET /api/dossier-medical/animaux/<id>/journal` | le journal des modifications, de la plus récente à la plus ancienne |
 | `POST /api/dossier-medical/animaux/<id>/consultations` | ajoute une consultation, corps `{"veterinarian": "...", "diagnosis": "...", "notes": "..."}` |
 | `POST /api/dossier-medical/animaux/<id>/traitements` | prescrit un traitement, corps `{"prescribedBy": "...", "name": "...", "dosage": "...", "plannedEndDate": "2026-11-01"}`. `consultationId` et `startDate` sont facultatifs |
 | `POST /api/dossier-medical/animaux/<id>/traitements/<traitement>/cloture` | clôture un traitement, corps `{"by": "..."}`, une seule fois |
 
-Les erreurs reviennent en JSON `{"erreur": "..."}` : 400 pour une saisie invalide, 404 pour un
+Les erreurs reviennent en JSON `{"erreur": "..."}`, avec 400 pour une saisie invalide, 404 pour un
 animal ou un enclos inconnu, 409 pour un conflit, par exemple une observation déjà signalée, ou un
 dossier médical modifié par quelqu'un d'autre au même moment.
 
 Par exemple, pour signaler une observation au vétérinaire puis la retrouver dans le dossier de
-Nayla :
+Nayla.
 
 ```bash
 curl -b camille.txt -X POST http://localhost/api/soins/observations \
@@ -268,7 +268,7 @@ curl -b camille.txt -X POST http://localhost/api/soins/observations \
 curl -b veto.txt http://localhost/api/dossier-medical/animaux/nayla
 ```
 
-Pour prendre en charge la dernière alerte active :
+Pour prendre en charge la dernière alerte active.
 
 ```bash
 curl -b camille.txt "http://localhost/api/alertes?statut=ACTIVE"
