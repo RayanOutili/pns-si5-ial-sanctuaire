@@ -242,7 +242,7 @@ sa fréquence attendue est déclaré muet. Les deux alertes se ferment seules qu
 signale une observation, les soins émettent `ObservationFlagged` avec tout son contenu, et le
 dossier médical l'ajoute dans sa propre transaction. Les deux modules vivent dans le même
 processus, donc un événement interne suffit. En contrepartie, un ajout qui échoue trois fois est
-abandonné avec une erreur dans les logs (risque 10 de la [FMEA](risques.md)).
+abandonné avec une erreur dans les logs.
 
 ## Le front
 
