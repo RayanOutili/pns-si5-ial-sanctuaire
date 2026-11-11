@@ -65,6 +65,8 @@ export class AuthService {
   }
 
   private toUser(data: { username: string; role: Role }): AuthUser {
-    return { id: data.username, name: data.username, role: data.role };
+    // l'identifiant reste en minuscules et le prénom affiché prend une majuscule
+    const name = data.username.charAt(0).toUpperCase() + data.username.slice(1);
+    return { id: data.username, name, role: data.role };
   }
 }
