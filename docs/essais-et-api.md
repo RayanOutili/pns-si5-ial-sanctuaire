@@ -71,20 +71,18 @@ plages normales, et les alertes viennent de ce qu'on provoque à la main.
 
 ## Se connecter en ligne de commande
 
-Les essais qui touchent à l'API demandent un compte du bon rôle. On en crée un par rôle, et on
-garde le cookie de chacun dans un fichier.
+Les essais qui touchent à l'API demandent un compte du bon rôle. On se connecte avec les trois
+comptes de démonstration, et on garde le cookie de chacun dans un fichier.
 
 ```bash
-for compte in camille:SOIGNEUR veto:VETERINAIRE direction:DIRECTION; do
-  nom=${compte%%:*}; role=${compte##*:}
-  curl -s -X POST http://localhost/api/auth/register -H 'Content-Type: application/json' -d "{\"username\":\"$nom\",\"password\":\"refuge\",\"role\":\"$role\"}"
-  curl -s -c $nom.txt -X POST http://localhost/api/auth/login -H 'Content-Type: application/json' -d "{\"username\":\"$nom\",\"password\":\"refuge\"}"
-done
+curl -s -c camille.txt -X POST http://localhost/api/auth/login -H 'Content-Type: application/json' -d '{"username":"camille","password":"refuge"}'
+curl -s -c veto.txt -X POST http://localhost/api/auth/login -H 'Content-Type: application/json' -d '{"username":"martin","password":"refuge"}'
+curl -s -c direction.txt -X POST http://localhost/api/auth/login -H 'Content-Type: application/json' -d '{"username":"claire","password":"refuge"}'
 ```
 
 `-b camille.txt` envoie ensuite la requête au nom de la soigneuse, `-b veto.txt` au nom du
-vétérinaire et `-b direction.txt` au nom de la direction. Le jeton dure 15 minutes, on relance la
-boucle quand les routes répondent 401.
+vétérinaire et `-b direction.txt` au nom de la direction. Le jeton dure 15 minutes, on relance ces
+trois commandes quand les routes répondent 401.
 
 ## Vérifier les choix d'architecture
 

@@ -44,9 +44,15 @@ les capteurs du bassin des loutres et les écrans se remplissent seuls.
 | La télémétrie | http://localhost:3000/sante et http://localhost:3000/rejets |
 | Le dashboard d'EMQX | http://localhost:18083, avec admin et public |
 
-Au premier lancement il n'y a aucun compte. On en crée un par persona sur
-http://localhost/register, en choisissant son rôle. Pour repartir de zéro, `docker compose down -v`
-efface les bases.
+Sur la page de connexion, un clic sur l'un des trois comptes de démonstration ouvre son espace.
+
+| Compte | Espace | Mot de passe |
+|---|---|---|
+| `camille` | soigneur | `refuge` |
+| `martin` | vétérinaire | `refuge` |
+| `claire` | direction | `refuge` |
+
+Pour repartir de zéro, `docker compose down -v` efface les bases.
 
 Pour provoquer une alerte et vérifier les choix d'architecture sur la pile lancée, voir
 [Essais et API](docs/essais-et-api.md).
@@ -55,7 +61,7 @@ Pour provoquer une alerte et vérifier les choix d'architecture sur la pile lanc
 
 | Partie | Ce qu'il y a à la place |
 |---|---|
-| Authentification | des comptes gardés par le backend, sans serveur d'identité. L'inscription est ouverte et chacun y choisit son rôle |
+| Authentification | des comptes gardés par le backend, sans serveur d'identité, dont trois de démonstration. L'inscription est ouverte et chacun y choisit son rôle |
 | Notifications par SMS ou courriel | les alertes n'arrivent que sur les écrans ouverts, c'est le premier risque de la [FMEA](docs/risques.md) |
 | Indicateurs de la direction sur plusieurs mois | la vue direction montre l'état du jour, les séries par jour existent sur `/api/series` |
 | Saisie du Registre depuis le front | enclos, animaux et capteurs se gèrent par l'API `/api/registre` |
